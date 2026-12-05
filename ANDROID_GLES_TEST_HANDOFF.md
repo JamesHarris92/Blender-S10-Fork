@@ -226,3 +226,12 @@ Updated: 2026-12-05 UTC
 ## Second GLES CI attempt (2026-12-05)
 - After correcting the SDK NDK package path, the next workflow run started successfully: **47499423828**, source commit `1e143c3ffa154cf461d4ff25405fba4c28880532`. It is currently checking out Blender source. This snapshot includes the GLES 3.2-only SDL context request correction in both `GHOST_SystemSDL.cc` and `GHOST_WindowSDL.cc`.
 - Previous run 47498879100 is a completed setup failure, not a code compile failure: `sdkmanager` could not find the incorrectly suffixed NDK package name.
+
+
+## First GLES compile failure and targeted source fix (2026-12-05)
+- Run **47499423828** completed with failure during the preliminary host-tools build, before Android cross-compilation, GLES backend compilation, or Gradle packaging. The failing target was `source/blender/blenlib/CMakeFiles/bf_blenlib.dir/intern/kdtree.cc.o`.
+- Clang 18 diagnosed line 134: `use 'template' keyword to treat 'allocate_array' as a dependent template name` at `this->allocator->allocate_array<Node>(batch_size)`. This is a standard C++ dependent-name disambiguation issue in the nested/template context, not a GLES API or driver error.
+- Applied the minimal source fix on `android-gles-first-test`: `this->allocator->template allocate_array<Node>(batch_size)`.
+- Fix commit: `8ca6322b3c7043023b8ba638fd825ed834016918`.
+- Next action: launch a fresh GLES workflow against this branch head. If host tools pass this point, continue through configure and Android build; record the next distinct failure rather than assuming the port is validated.
+- The first Vulkan diagnostic build **47494070546** completed successfully on commit `ee0bef22da0df5f46758f87ac5657a8418ebe449`; uploaded artifact `blender-lite-turnip-vkdiag`, artifact ID `15924421416`, size 315,444,177 bytes. Build success confirms APK packaging/upload, not device runtime behavior.
