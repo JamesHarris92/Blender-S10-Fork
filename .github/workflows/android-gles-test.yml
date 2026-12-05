@@ -116,7 +116,9 @@ jobs:
             -DWITH_GHOST_ANDROID=OFF \
             -DWITH_GHOST_SDL=ON \
             -DWITH_OPENGL_BACKEND=ON \
-            -DCMAKE_BUILD_TYPE=Release
+            -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_C_FLAGS_RELEASE="-O3 -DNDEBUG -g" \
+            -DCMAKE_CXX_FLAGS_RELEASE="-O3 -DNDEBUG -g"
           grep -E '^(WITH_VULKAN_BACKEND|WITH_GHOST_ANDROID|WITH_GHOST_SDL|WITH_OPENGL_BACKEND):BOOL=' "$BUILD/CMakeCache.txt"
 
       - name: Compile and assemble GLES APK
@@ -131,6 +133,24 @@ jobs:
           mkdir -p artifacts
           cp "$APK" artifacts/blender-5.3.0-android-gles-test.apk
 
+      - name: Preserve matching native debug symbols
+        if: always()
+        run: |
+          BUILD="../blender_build_android/build_android_lite"
+          NDK_LLVM="$ANDROID_HOME/ndk/30.0.14904198/toolchains/llvm/prebuilt/linux-x86_64/bin"
+          mkdir -p artifacts/debug
+          find "$BUILD" -type f -name libblender.so -print > artifacts/debug/candidates.txt
+          while IFS= read -r LIB; do
+            if "$NDK_LLVM/llvm-readelf" -S "$LIB" 2>/dev/null | grep -q '\\.debug_info'; then
+              "$NDK_LLVM/llvm-objcopy" --only-keep-debug "$LIB" artifacts/debug/libblender.so.debug
+              echo "Preserved symbols from: $LIB" | tee artifacts/debug/source.txt
+              break
+            fi
+          done < artifacts/debug/candidates.txt
+          if [ ! -s artifacts/debug/libblender.so.debug ]; then
+            echo "No unstripped libblender.so with debug_info found" | tee artifacts/debug/NOTICE.txt
+          fi
+
       - name: Verify APK package contents
         run: |
           APK="artifacts/blender-5.3.0-android-gles-test.apk"
@@ -143,5 +163,4 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: blender-android-gles-first-test
-          path: artifacts/*.apk
-          retention-days: 14
+          path: artifacts/*.apk\n          retention-days: 14
