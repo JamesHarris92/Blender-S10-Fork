@@ -58,3 +58,17 @@ Findings:
 - Do not ask them to do technical work on-device until a statically validated APK exists.
 - Do not claim GLES will work on the S10+ until the user tests it.
 - Keep the Vulkan and old GLES experiments archived; this branch is the only GLES work branch.
+
+## Additional GHOST/EGL findings (December 5)
+Further inspection confirms the native Android platform is not an SDL app:
+- Android manifest declares `org.blender.blender.BlenderActivity`, extending NativeActivity and loading native library `blender`.
+- `intern/ghost/CMakeLists.txt` compiles `GHOST_AndroidMain.cc`, `GHOST_SystemAndroid.cc`, and `GHOST_WindowAndroid.cc` when `WITH_GHOST_ANDROID AND ANDROID`; it links Android/log and NDK native_app_glue.
+- `GHOST_WindowAndroid.cc` includes/constructs `GHOST_ContextVK` only when `WITH_VULKAN_BACKEND`; without Vulkan it currently returns no drawing context.
+- `GHOST_SystemAndroid.cc` includes `GHOST_ContextVK.hh` unconditionally and creates Vulkan-only offscreen contexts.
+- Existing `GHOST_ContextEGL.hh/.cc` implementation is present in the source and uses epoxy EGL/GL. This is a potential reusable implementation, but it is not yet proven to be suitable for Android's ANativeWindow or GLES profile.
+- `intern/ghost/CMakeLists.txt` adds `GHOST_ContextEGL.cc` only in other platform branches (not Android). It must be added conditionally for the Android GLES configuration, with EGL/GLES system libraries and correct epoxy linkage.
+- `source/blender/gpu/CMakeLists.txt` already has independent OpenGL and Vulkan backend source blocks. The OpenGL backend block links epoxy; however this alone does not create the Android EGL context/surface.
+- The existing Android manifest's Vulkan feature declaration is optional (`required=false`); it does not prevent GLES builds.
+- `android_features_common.cmake` forces `WITH_SDL OFF`; preserve that and the NativeActivity implementation. The earlier SDL crash belongs to the discarded custom build route and is not a reason to add SDL here.
+
+Current assessment: likely path is to add a dedicated Android GLES configuration that enables `WITH_OPENGL_BACKEND`, disables Vulkan for that flavour, provides EGL/GLES libraries/headers through the Android NDK, and adds an Android-specific EGL context path using the existing `GHOST_ContextEGL` where compatible. Before editing, inspect the exact EGL context initialization/config selection and how GHOST requests drawing-context types. Also audit all unconditional Vulkan references in Android sources and CMake so a no-Vulkan configuration can compile cleanly.
