@@ -84,10 +84,16 @@ jobs:
           python3 build_files/android/build.py lite --turnip --debuggable
           test -s ../blender_build_android/android_apk_stage_lite-turnip/blender-lite-turnip.apk
 
+      - name: Stage diagnostic APK for upload
+        run: |
+          mkdir -p artifacts
+          cp ../blender_build_android/android_apk_stage_lite-turnip/blender-lite-turnip.apk artifacts/blender-lite-turnip.apk
+          test -s artifacts/blender-lite-turnip.apk
+
       - name: Upload diagnostic APK
         uses: actions/upload-artifact@v4
         with:
           name: blender-lite-turnip-vkdiag
-          path: ../blender_build_android/android_apk_stage_lite-turnip/blender-lite-turnip.apk
+          path: artifacts/blender-lite-turnip.apk
           if-no-files-found: error
           retention-days: 14
