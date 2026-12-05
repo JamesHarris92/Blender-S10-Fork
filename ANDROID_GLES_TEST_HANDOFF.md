@@ -181,3 +181,7 @@ Updated: 2026-12-05 UTC
 - Added a Gradle-based GLES workflow using NDK `30.0.14904198-beta1`, SDK platform/build-tools 36, Java 17, and the lite feature set. The workflow is now manual-dispatch only while development continues, with a concurrency group to prevent future duplicate long builds.
 - Three intermediate workflow runs were already queued before manual-only mode was committed; they are all still fetching LFS/submodules as of the latest check. They captured intermediate commits and should not be treated as validation of the final current branch.
 - `build_apk.sh` now sets `CMAKE_INSTALL_PREFIX` inside the isolated GLES build tree so the Gradle install/stage target does not attempt to write into a system-wide prefix.
+
+
+## Texture readback attachment synchronization correction (2026-12-05)
+- Follow-up review found that `FrameBuffer::attachment_set()` only marks the FBO dirty; it does not immediately apply the attachment. The GLES readback path now calls `GLFrameBuffer::bind(false)` before `read()` so the requested mip attachment is committed before `glReadPixels` runs. This also refreshes the framebuffer's viewport/scissor state and avoids reading from a stale attachment.
