@@ -172,3 +172,12 @@ Updated: 2026-12-05 UTC
 - Three early workflow runs were automatically queued during initial setup before switching to manual dispatch; they may fail because they captured intermediate commits. The intended final run will be triggered manually once the build setup and source changes are ready.
 - Important unresolved check: verify SDL3 is found/linked in the Android dependency prefix when `WITH_GHOST_SDL` is enabled. The Gradle stage script copies all installed shared libraries, so the SDL3 shared library must be present in the install lib directory for `BlenderActivity.getLibraries()` to load it.
 - The GLES build route has not yet completed a configure, compile, Gradle assembly, or device test.
+
+
+## GLES shader and CI bring-up (2026-12-05)
+- Added separate GLES shader preambles in `gl_shader.cc` for vertex, geometry, fragment, and compute stages. They use `#version 320 es`, highp float/int defaults, and avoid the desktop-only `GL_ARB_shader_draw_parameters` and `GL_ARB_derivative_control` directives. The vertex path defines `gpu_BaseInstance` as zero and maps `gpu_InstanceIndex` to `gl_InstanceID`, matching the current conservative draw path that rejects nonzero `i_first`.
+- The fragment preamble enables `GL_OES_derivative_control` only when the existing GLES capability check reports it. Desktop shader preambles remain unchanged.
+- Corrected the generated-source assembly and C++ newline escaping in a follow-up commit. Still requires compilation and runtime shader validation; this does not yet guarantee every Blender shader uses only ES 3.2 features.
+- Added a Gradle-based GLES workflow using NDK `30.0.14904198-beta1`, SDK platform/build-tools 36, Java 17, and the lite feature set. The workflow is now manual-dispatch only while development continues, with a concurrency group to prevent future duplicate long builds.
+- Three intermediate workflow runs were already queued before manual-only mode was committed; they are all still fetching LFS/submodules as of the latest check. They captured intermediate commits and should not be treated as validation of the final current branch.
+- `build_apk.sh` now sets `CMAKE_INSTALL_PREFIX` inside the isolated GLES build tree so the Gradle install/stage target does not attempt to write into a system-wide prefix.
