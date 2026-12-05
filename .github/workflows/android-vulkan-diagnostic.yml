@@ -7,6 +7,7 @@ on:
     paths:
       - ".github/workflows/android-vulkan-diagnostic.yml"
       - "source/blender/gpu/vulkan/vk_device.cc"
+      - "source/blender/blenlib/intern/kdtree.cc"
       - "build_files/android/**"
   workflow_dispatch:
 
