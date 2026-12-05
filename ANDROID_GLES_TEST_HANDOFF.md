@@ -20,7 +20,7 @@ Updated: 2026-12-05 UTC
 - Working branch: `android-gles-first-test`
 - Base commit: `ee5957e36dc9330f84fa0b8569748f98b05233d9`
 - Latest source-code commit: `9b180cacf99ba010ca801138b2035b1935a44f9b` (`GPU: use glDrawBuffers for GLES compatibility`).
-- Latest branch commit including this handoff update: `a7d564c8c1f1fd88f698949ff904f948bcd67137`.
+- Latest branch commit including this handoff update: `a44f5b0fbf6ea28b43768f03e48f94245a8c6d48`.
 
 ## Changes committed
 1. Root `CMakeLists.txt`
@@ -55,6 +55,7 @@ Updated: 2026-12-05 UTC
 - Shader generation still hardcodes GLSL 4.30 and desktop-only extensions. The investigation confirmed the preamble is assembled in `gl_shader.cc` through four stage-specific `glsl_patch_*_get()` functions and `gpu_shader_glsl_extension.glsl` is a runtime-generated extension reference.
 - GLES 3.2 requires `#version 320 es`; simply changing the version is insufficient. The vertex preamble currently requires `GL_ARB_shader_draw_parameters` and maps `gpu_BaseInstance` to `gl_BaseInstanceARB`. A GLES adapter must detect `GL_EXT_shader_draw_parameters` (and map its GLES built-ins if available) or provide a real draw-batching/base-instance fallback. Do not silently define base instance as zero without proving all draw paths are compatible.
 - Geometry shaders and compute shaders are part of GLES 3.2, but desktop-only extension names and built-ins must be filtered per API. Keep shader preambles separate for desktop GL and GLES to avoid regressions.
+- Additional draw-path blocker found in `gl_batch.cc`: regular draws unconditionally call desktop `glDrawElementsInstancedBaseVertexBaseInstance` / `glDrawArraysInstancedBaseInstance`; indirect and multi-draw-indirect paths also use desktop entry points. These need API/extension-aware wrappers or safe fallbacks. This is directly related to `gpu_BaseInstance` in the shader preamble; do not implement a shader-only adapter and assume batching works.
 - The first target should be an experimental launch/Workbench smoke test; EEVEE and broad shader/readback compatibility are later work.
 
 ## Build environment status
@@ -67,7 +68,8 @@ Updated: 2026-12-05 UTC
 
 ## Next actions
 1. Continue auditing remaining OpenGL backend files for desktop-only calls and enum assumptions; confirm the framebuffer changes against the pinned GLES headers.
-2. Design the GLES shader preamble as a separate adapter: select `#version 320 es`, emit only supported GLES extensions, and resolve `gpu_BaseInstance` / draw-parameter behavior before enabling shader compilation.
-3. Verify the exact SDL3 version bundled/used by this source and confirm the ES profile attribute constants against its headers.
-4. Provision a Linux build runner with the official host/Android dependency trees, NDK r30 beta1, SDK/build tools, CMake 3.26+, Ninja, and Java. Do not use the NativeActivity package script as a substitute for the SDL Gradle route.
-5. Recover the exact SDL Gradle configure invocation, configure with `-DWITH_OPENGL_BACKEND=ON`, build/package the APK, inspect it, then test on the S10+ and record the first runtime logs.
+2. Audit `GLBatch` draw entry points and determine the available GLES equivalents/extensions (`GL_EXT_base_instance`, indirect and multi-draw-indirect support) before designing the `gpu_BaseInstance` shader fallback.
+3. Design the GLES shader preamble as a separate adapter: select `#version 320 es`, emit only supported GLES extensions, and resolve `gpu_BaseInstance` / draw-parameter behavior before enabling shader compilation.
+4. Verify the exact SDL3 version bundled/used by this source and confirm the ES profile attribute constants against its headers.
+5. Provision a Linux build runner with the official host/Android dependency trees, NDK r30 beta1, SDK/build tools, CMake 3.26+, Ninja, and Java. Do not use the NativeActivity package script as a substitute for the SDL Gradle route.
+6. Recover the exact SDL Gradle configure invocation, configure with `-DWITH_OPENGL_BACKEND=ON`, build/package the APK, inspect it, then test on the S10+ and record the first runtime logs.
