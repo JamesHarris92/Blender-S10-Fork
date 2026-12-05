@@ -341,3 +341,32 @@ Failure occurred only when Ninja invoked the Gradle staging script. The generate
 Fix committed to the active branch: `51cbd54e9fb98326054722b1b2bc7766f755c0f8`. The Android configure command now explicitly passes `-DANDROID_NDK_ROOT="$ANDROID_NDK_ROOT"` into CMake. This preserves the selected NDK r30 path in the generated build system and lets the staging script locate LLVM tools and `libc++_shared.so`.
 
 No APK was produced in run #15. Next CI run should pass Gradle staging, then attempt Gradle APK assembly. Do not confuse this staging failure with an Android runtime or GLES failure; no device test has happened yet.
+
+
+## Dec 5 CI run #16 — first successful GLES APK (2026-12-05)
+
+Run: https://github.com/JamesHarris92/Blender-S10-Fork/actions/runs/47565588586
+Commit built: `51cbd54e9fb98326054722b1b2bc7766f755c0f8`
+Job: `145816495145` — completed successfully.
+
+The missing NDK path from run #15 is fixed. Run #16 completed the full workflow and uploaded artifact:
+- Artifact: `blender-android-gles-first-test`
+- Artifact ID: `15953604241`
+- APK inside ZIP: `blender-5.3.0-android-gles-test.apk`
+- APK size: 321,720,363 bytes
+- Artifact ZIP size: 316,879,175 bytes
+- SHA-256 of uploaded ZIP: `5cc01c1eab78d94721066537f45cc0cdcff1ea7cf9cbad7783d756311bf75070`
+- Artifact expires: 2026-12-19
+- Download from the run's **Artifacts** section: https://github.com/JamesHarris92/Blender-S10-Fork/actions/runs/47565588586
+
+Static package inspection performed after the successful run:
+- APK contains Android DEX files (`classes.dex` through `classes5.dex`).
+- DEX contains `org.libsdl.app.SDLActivity` (confirmed in classes3.dex/classes4.dex) and `org.blender.blender.BlenderActivity` (confirmed in classes4.dex). This resolves the prior SDLActivity packaging mismatch that caused the earlier Vulkan diagnostic APK to crash before graphics initialization.
+- APK contains arm64-v8a `libblender.so`, `libSDL3.so`, and `libc++_shared.so`.
+- This is a real arm64 APK artifact, not just a successful source compile.
+
+Validation boundary:
+- CI success and static APK contents are confirmed.
+- The APK has NOT yet been installed or run on the Samsung Galaxy S10+.
+- Runtime GLES context creation, Blender startup, and actual rendering remain untested. This is the first device test build, not a claim of working Blender yet.
+- Next step: user installs the APK on the S10+ and reports whether it installs, launches, reaches UI/Workbench, and whether it crashes. If it fails, capture Android crash/logcat details and iterate from the exact runtime failure.
