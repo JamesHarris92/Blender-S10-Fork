@@ -1020,7 +1020,7 @@ mark_as_advanced(WITH_TRACY)
 # OpenGL
 if(ANDROID)
   # Android GLES is experimental and opt-in; the default Android build remains Vulkan.
-  option(WITH_OPENGL_BACKEND "Enable experimental OpenGL ES support as graphics backend on Android" OFF)
+  option(WITH_OPENGL_BACKEND "Enable experimental OpenGL ES support as graphics backend on Android" ON)
   mark_as_advanced(WITH_OPENGL_BACKEND)
 elseif(NOT APPLE)
   option(WITH_OPENGL_BACKEND "Enable OpenGL support as graphics backend" ON)
