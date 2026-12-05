@@ -20,7 +20,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 360
     env:
-      ANDROID_NDK_VERSION: 30.0.14904198-beta1
+      ANDROID_NDK_VERSION: 30.0.14904198
       ANDROID_API: 31
       ANDROID_TARGET_API: 34
       BLENDER_ANDROID_GLES: "1"
@@ -63,7 +63,7 @@ jobs:
         run: |
           set -euo pipefail
           yes | sdkmanager --licenses || true
-          sdkmanager "platform-tools" "platforms;android-36" "build-tools;36.0.0" "ndk;30.0.14904198-beta1"
+          sdkmanager "platform-tools" "platforms;android-36" "build-tools;36.0.0" "ndk;30.0.14904198"
           SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
           test -n "$SDK_ROOT"
           NDK_ROOT="$SDK_ROOT/ndk/$ANDROID_NDK_VERSION"
