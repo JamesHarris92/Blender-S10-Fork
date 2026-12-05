@@ -510,6 +510,23 @@ void GLTexture::read(int mip, eGPUDataFormat type, void *data)
 
   const int3 extent = mip_size_get(mip);
 
+  if (!epoxy_is_desktop_gl()) {
+    /* GLES 3.2 does not provide glGetTextureSubImage. Read a 2D texture through a temporary
+     * framebuffer attachment instead. Keep layered and 3D textures out of this first fallback:
+     * glReadPixels reads one framebuffer image, not an arbitrary layered texture volume. */
+    if (type_ != GPU_TEXTURE_2D) {
+      BLI_assert_msg(false, "GLES texture readback currently supports 2D textures only");
+      return;
+    }
+
+    const int area[4] = {0, 0, extent.x, extent.y};
+    const GPUFrameBufferBits plane = GPU_texture_has_depth_format(this) ? GPU_DEPTH_BIT :
+                                                                           GPU_COLOR_BIT;
+    framebuffer_get(mip)->read(
+        plane, type, area, GPU_texture_component_len(format_), 0, data);
+    return;
+  }
+
   if (is_texture_view() && format_get() == source_texture_->format_get()) {
     /* Read from the source texture, since OpenGL drivers don't seem to handle dimensions well,
      * but this only works if the view and the texture formats match. */
