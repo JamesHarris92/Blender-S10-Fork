@@ -92,3 +92,19 @@ Updated: 2026-12-05 UTC
 3. Gate or emulate indirect/multi-draw paths separately; do not silently route multi-draw through a single-draw API if shader draw IDs or command-specific base instance are used.
 4. Add a separate GLES shader preamble path and compile representative built-in shaders before attempting broad Blender shader coverage.
 5. Keep first target as Workbench/launch smoke test; EEVEE and complete shader feature parity are out of scope for the first APK.
+
+
+## Texture and storage-buffer audit (2026-12-05)
+- Reviewed `gl_texture.cc` and `gl_storage_buffer.cc`. The existing `GLContext::direct_state_access_support` branches already route many desktop DSA operations to bind-based alternatives, so those guarded calls are not all immediate GLES blockers.
+- Important unconditional texture calls remain:
+  - `glTextureView` in texture-view initialization.
+  - `glCopyImageSubData` in texture copying.
+  - `glGetTextureSubImage` in texture readback (both source-view and normal texture paths).
+  - The readback function is especially important: GLES has no desktop-style `glGetTextureSubImage` core entry point; a supported framebuffer/PBO readback route or a carefully scoped unsupported-path guard is needed.
+- Texture updates, parameter changes, mip generation, and buffer-texture setup mostly have existing `direct_state_access_support` branches with bind-based alternatives. Preserve and verify those paths rather than rewriting them unnecessarily.
+- Storage-buffer issues:
+  - `async_flush_to_host()` unconditionally allocates the readback buffer with `glBufferStorage(... GL_MAP_PERSISTENT_BIT ...)`. Persistent buffer storage/mapping is not guaranteed by GLES 3.2 and needs an extension-gated or non-persistent fallback.
+  - The synchronous `read()` fallback calls `glGetBufferSubData`, which is not a GLES core readback API. A map-after-sync path using supported buffer mapping, or another explicit GLES readback strategy, is required.
+  - `glCopyNamedBufferSubData` and `glGetNamedBufferSubData` are already behind desktop DSA checks, but their non-DSA fallback also needs review: `glGetBufferSubData` is still desktop-only.
+  - `glMemoryBarrier`, sync objects, and `glMapBufferRange` are available in GLES 3.x, but persistent mapping flags/semantics are a separate capability.
+- This audit did not change implementation code. The earlier source-level compatibility edits and this audit remain uncompiled and untested.
