@@ -144,3 +144,12 @@ Updated: 2026-12-05 UTC
 - If the GLES driver does not advertise `GL_OES_texture_view`, texture-view initialization now returns `false` instead of calling the desktop entry point and leaving an invalid GL call. This is a deliberate fail-closed behavior; it does not emulate texture views.
 - Khronos' ES extension header defines `glTextureViewOES` as the OES-suffixed function for `GL_OES_texture_view`. The exact function's availability in the pinned Android Epoxy build still needs compile verification, and support on the S10+ driver still needs runtime verification.
 - No APK or runtime test has been produced for this GLES branch.
+
+
+## GLES 2D texture readback fallback (2026-12-05)
+- Updated `GLTexture::read()` in `source/blender/gpu/opengl/gl_texture.cc` to avoid desktop-only `glGetTextureSubImage` on GLES.
+- For GLES `GPU_TEXTURE_2D`, readback now attaches the requested mip level through the existing cached `framebuffer_get(mip)` helper and uses `GLFrameBuffer::read()` / `glReadPixels`. The plane is selected as depth or color from the texture format, and the channel count comes from `GPU_texture_component_len(format_)`.
+- This also handles a 2D texture view by attaching the view object itself, rather than trying to read the parent with desktop-only APIs.
+- This first fallback deliberately rejects non-2D GLES texture readback (3D, arrays, cube maps) with an assertion and early return rather than pretending that a single `glReadPixels` call can read layered data. Those types need a layer-aware fallback. This is an explicit first-pass limitation, not full GLES readback coverage.
+- Khronos ES 3.2 specifies framebuffer texture attachment and `ReadPixels` for GLES, which are the APIs used here. <https://registry.khronos.org/OpenGL/specs/es/3.2/es_spec_3.2.pdf>
+- Not compiled or device-tested yet; the next step is a real GLES build to catch API/include/signature mismatches before broadening coverage.
