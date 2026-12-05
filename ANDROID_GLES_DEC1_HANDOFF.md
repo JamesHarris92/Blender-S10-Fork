@@ -97,3 +97,27 @@ These were identified in the old handoff, not yet revalidated against all curren
 - The old branch changed CMake's Android OpenGL option to experimental opt-in and added `BLENDER_ANDROID_GLES` in `platform_android.cmake`, selecting SDL and disabling Vulkan/NativeActivity for that flavor. This is the broad build-system switch that needs to be audited carefully before porting.
 - The old workflow used NDK package `30.0.14904198`, while the clean `BUILDING.md` specifically documents `30.0.14904198-beta1`. Resolve that version discrepancy against the actual prebuilt dependency toolchain before creating a new workflow.
 - The old branch's workflow/build route is therefore not yet proven valid and has never yielded a tested APK. Keep it as a reference, not as a trusted build recipe.
+
+
+## First implementation pass ported onto the Dec 1 base (2026-12-05)
+
+User confirmed to proceed with the same GLES approach as the earlier experiment, but explicitly preserve the December 1 source baseline. The old branch is being used as a reference, not merged wholesale.
+
+Changes now committed on `android-gles-dec1`:
+
+1. Root `CMakeLists.txt` — Android now exposes an opt-in `WITH_OPENGL_BACKEND` option, default OFF. Other platforms retain their existing behavior.
+2. `build_files/cmake/platform/platform_android.cmake` — added `BLENDER_ANDROID_GLES` option. When enabled, Vulkan header/library setup and the NativeActivity Vulkan/adrenotools setup are skipped; the GLES flavor selects SDL, OpenGL, and disables NativeActivity. The default remains the original Vulkan path.
+3. `GHOST_WindowSDL.cc` and `GHOST_SystemSDL.cc` — Android SDL window and offscreen contexts now request an OpenGL ES 3.2 context, falling back through 3.1 and 3.0. Non-Android retains desktop GL 4.6 down to 4.3.
+
+Relevant commits:
+- `760c6aaa7ff36b86fe6b7c51f78591124f8d49e0` — opt-in Android OpenGL CMake option.
+- `781df1a5c6e455eac738e7194f000c7035cf3c9d` — separate GLES SDL path from Vulkan setup.
+- `bb473ea6341d45437d6bff13833c5001cb8fffa7` — preserve GLES SDL/OpenGL selections in Android feature toggles.
+- `2989d9bb077c7f8098f72faa311cc53df81eea58` — Android SDL window requests ES context.
+- `cbc422298d4b3d27e2f3d48b63e3abcef294de6c` — Android SDL offscreen context requests ES context.
+
+Important review note:
+- These are source edits only. No configure, compile, APK build, or device test has been run.
+- The original `android` branch and its Dec 1 source files remain unchanged. All work is isolated to `android-gles-dec1`.
+- The GLES path is not yet complete. OpenGL backend detection/capability gating, GLES shader preambles, desktop-only draw calls, and framebuffer/state compatibility still need porting and review.
+- The existing Gradle SDLActivity APK route and its dependencies still need to be wired into a reproducible build workflow. Do not use the Vulkan NativeActivity package script for this flavor.
