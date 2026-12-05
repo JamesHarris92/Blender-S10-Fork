@@ -258,6 +258,29 @@ void GLBatch::draw(int v_first, int v_count, int i_first, int i_count)
 
   GLenum gl_type = to_gl(prim_type);
 
+  if (!epoxy_is_desktop_gl()) {
+    /* GLES 3.2 has instanced draws and base-vertex draws, but base-instance semantics require
+     * additional support. Until the shader/VAO fallback is implemented, only accept base instance
+     * zero rather than silently drawing the wrong instance data. */
+    if (i_first != 0) {
+      BLI_assert_msg(false, "GLES base-instance draw fallback is not implemented yet");
+      return;
+    }
+
+    if (elem) {
+      const GLIndexBuf *el = this->elem_();
+      GLenum index_type = to_gl(el->index_type_);
+      GLint base_index = el->index_base_;
+      void *v_first_ofs = el->offset_ptr(v_first);
+      glDrawElementsInstancedBaseVertex(
+          gl_type, v_count, index_type, v_first_ofs, i_count, base_index);
+    }
+    else {
+      glDrawArraysInstanced(gl_type, v_first, v_count, i_count);
+    }
+    return;
+  }
+
   if (elem) {
     const GLIndexBuf *el = this->elem_();
     GLenum index_type = to_gl(el->index_type_);
@@ -303,7 +326,24 @@ void GLBatch::multi_draw_indirect(gpu::StorageBuf *indirect_buf,
   dynamic_cast<GLStorageBuf *>(indirect_buf)->bind_as(GL_DRAW_INDIRECT_BUFFER);
 
   GLenum gl_type = to_gl(prim_type);
-  if (elem) {
+  if (!epoxy_is_desktop_gl()) {
+    /* Multi-draw-indirect is optional on GLES. A single command is already covered by the
+     * GLES 3.1+ indirect-draw entry points; do not call desktop multi-draw entry points here. */
+    if (count != 1) {
+      BLI_assert_msg(false, "GLES multi-draw-indirect requires an extension or a CPU fallback");
+      glBindBuffer(GL_DRAW_INDIRECT_BUFFER, 0);
+      return;
+    }
+    if (elem) {
+      const GLIndexBuf *el = this->elem_();
+      glDrawElementsIndirect(
+          gl_type, to_gl(el->index_type_), reinterpret_cast<GLvoid *>(offset));
+    }
+    else {
+      glDrawArraysIndirect(gl_type, reinterpret_cast<GLvoid *>(offset));
+    }
+  }
+  else if (elem) {
     const GLIndexBuf *el = this->elem_();
     GLenum index_type = to_gl(el->index_type_);
     glMultiDrawElementsIndirect(
