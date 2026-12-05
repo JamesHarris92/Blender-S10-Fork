@@ -258,6 +258,29 @@ void GLBatch::draw(int v_first, int v_count, int i_first, int i_count)
 
   GLenum gl_type = to_gl(prim_type);
 
+  if (!epoxy_is_desktop_gl()) {
+    /* GLES 3.2 has instanced draws and base-vertex draws, but base-instance semantics require
+     * additional support. Until the shader/VAO fallback is implemented, only accept base instance
+     * zero rather than silently drawing the wrong instance data. */
+    if (i_first != 0) {
+      BLI_assert_msg(false, "GLES base-instance draw fallback is not implemented yet");
+      return;
+    }
+
+    if (elem) {
+      const GLIndexBuf *el = this->elem_();
+      GLenum index_type = to_gl(el->index_type_);
+      GLint base_index = el->index_base_;
+      void *v_first_ofs = el->offset_ptr(v_first);
+      glDrawElementsInstancedBaseVertex(
+          gl_type, v_count, index_type, v_first_ofs, i_count, base_index);
+    }
+    else {
+      glDrawArraysInstanced(gl_type, v_first, v_count, i_count);
+    }
+    return;
+  }
+
   if (elem) {
     const GLIndexBuf *el = this->elem_();
     GLenum index_type = to_gl(el->index_type_);
