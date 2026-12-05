@@ -225,12 +225,18 @@ endforeach()
 # Desktop-only or not-yet-ported features: keep off for Android.
 set(WITH_GHOST_X11 OFF)
 set(WITH_GHOST_WAYLAND OFF)
-set(WITH_GHOST_SDL OFF)
-# The port uses NativeActivity, so SDL is not needed at all. Leaving WITH_SDL
-# on declares a dependency target that links SDL3::SDL3, which is never found.
-set(WITH_SDL OFF)
+if(BLENDER_ANDROID_GLES)
+  # GLES uses the existing SDLActivity + Gradle path.
+  set(WITH_GHOST_SDL ON)
+  set(WITH_SDL ON)
+  set(WITH_OPENGL_BACKEND ON)
+else()
+  # Default Android build remains NativeActivity/Vulkan.
+  set(WITH_GHOST_SDL OFF)
+  set(WITH_SDL OFF)
+  set(WITH_OPENGL_BACKEND OFF)
+endif()
 set(WITH_X11 OFF)
-set(WITH_OPENGL_BACKEND OFF)
 set(WITH_GHOST_XDND OFF)
 set(WITH_AUDASPACE ON)
 set(WITH_COREAUDIO OFF)
