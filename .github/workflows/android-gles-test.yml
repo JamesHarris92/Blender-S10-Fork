@@ -95,7 +95,13 @@ jobs:
 
       - name: Configure Android GLES build
         run: |
+          # setup-android exports its own NDK (27.3); explicitly select the
+          # r30 package required by Blender's prebuilt Android dependencies.
+          export ANDROID_NDK_VERSION=30.0.14904198
+          export ANDROID_NDK_ROOT="$ANDROID_HOME/ndk/$ANDROID_NDK_VERSION"
           source build_files/android/env.sh
+          test "$ANDROID_NDK_ROOT" = "$ANDROID_HOME/ndk/30.0.14904198"
+          "$ANDROID_NDK_ROOT/toolchains/llvm/prebuilt/linux-x86_64/bin/clang++" --version
           BUILD="../blender_build_android/build_android_lite"
           cmake -S . -B "$BUILD" -G Ninja \
             -DCMAKE_TOOLCHAIN_FILE="$ANDROID_TOOLCHAIN_FILE" \
@@ -109,7 +115,10 @@ jobs:
 
       - name: Compile and assemble GLES APK
         run: |
+          export ANDROID_NDK_VERSION=30.0.14904198
+          export ANDROID_NDK_ROOT="$ANDROID_HOME/ndk/$ANDROID_NDK_VERSION"
           source build_files/android/env.sh
+          test "$ANDROID_NDK_ROOT" = "$ANDROID_HOME/ndk/30.0.14904198"
           ninja -C ../blender_build_android/build_android_lite -j2 gradle_assemble
           APK="../blender_build_android/build_android_lite/gradle/app/build/outputs/apk/release/app-release.apk"
           test -s "$APK"

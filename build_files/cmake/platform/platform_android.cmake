@@ -70,8 +70,13 @@ foreach(_lf CMAKE_EXE_LINKER_FLAGS CMAKE_SHARED_LINKER_FLAGS CMAKE_MODULE_LINKER
 endforeach()
 
 # NDK libc++ lacks std::atomic_ref (C++20); force-include a polyfill.
-string(APPEND CMAKE_CXX_FLAGS
-  " -include ${CMAKE_SOURCE_DIR}/build_files/android/compat/atomic_ref_compat.hpp")
+# This platform file is loaded during toolchain initialization, before project()
+# initializes CMAKE_CXX_FLAGS. Use directory compile options so the setting
+# survives compiler initialization and applies to every Android C++ target.
+add_compile_options(
+  "$<$<COMPILE_LANGUAGE:CXX>:-include>"
+  "$<$<COMPILE_LANGUAGE:CXX>:${CMAKE_SOURCE_DIR}/build_files/android/compat/atomic_ref_compat.hpp>"
+)
 
 option(BLENDER_ANDROID_GLES "Build the Android SDL/OpenGL ES path instead of NativeActivity/Vulkan" ON)
 

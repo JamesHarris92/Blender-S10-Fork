@@ -289,3 +289,18 @@ Corrected the call from `this->allocator->allocate_array<Node>(batch_size)` to `
 Fix commit: `b470e2288849c30072b198a1192ce888e304162d`.
 
 The next CI run will verify this compile fix and continue building host tools. Android target configuration and APK assembly have not yet run. Do not call this an APK build or a device-tested result.
+
+
+## Dec 5 CI run #4 — target compile failure and root-cause corrections
+
+Run: https://github.com/JamesHarris92/Blender-S10-Fork/actions/runs/47508239582 (commit `9c9d98f8e0f8ee6ae1cfef052a8c8c6fa59ea3d7`).
+
+What passed: SDK/NDK package installation, LFS and dependency downloads, configuration checks, native host tools, and Android GLES CMake configuration. The Android target then compiled to approximately 2,439/7,726 Ninja actions before failing in `source/blender/blenlib/intern/array_utils.cc:208` because `std::atomic_ref` was unavailable.
+
+Two separate workflow/build defects were identified:
+
+1. **Wrong NDK actually selected.** Although NDK r30 was installed, `android-actions/setup-android@v3` had already exported `ANDROID_NDK_ROOT` pointing at NDK 27.3. `env.sh` intentionally preserves an existing `ANDROID_NDK_ROOT`, so the compiler command used `/ndk/27.3.13750724`. The workflow now explicitly exports `ANDROID_NDK_VERSION=30.0.14904198` and `ANDROID_NDK_ROOT=$ANDROID_HOME/ndk/$ANDROID_NDK_VERSION` before sourcing env.sh in both target configure and compile steps, and checks the selected path.
+
+2. **The atomic_ref polyfill was not reaching C++ compilation.** The platform file used `string(APPEND CMAKE_CXX_FLAGS ...)` while it is loaded during toolchain initialization, before `project()` initializes compiler flags. The generated compiler command therefore contained no `-include atomic_ref_compat.hpp`. Replaced this with C++-only directory `add_compile_options` entries, which persist through compiler initialization and apply to Android C++ targets.
+
+These are corrections to the actual causes visible in the build log, not speculative edits to Blender's algorithm. The next CI run must confirm that the compiler command selects NDK r30 and includes the compatibility header before proceeding. No APK was produced in run #4. Do not describe the build as successful until the APK is assembled and package contents verified.
