@@ -191,16 +191,6 @@ else()
   include(${CMAKE_CURRENT_LIST_DIR}/platform_android_adrenotools.cmake)
 endif()
 
-# Vulkan surface from the NDK sysroot.
-set(WITH_VULKAN_BACKEND ON)
-set(WITH_GHOST_ANDROID ON)
-# Global so creator.cc (GHOST_android_launch) and the GHOST backend agree.
-add_definitions(-DWITH_GHOST_ANDROID)
-# volk must load the Android surface entrypoint (vkCreateAndroidSurfaceKHR).
-add_definitions(-DVK_USE_PLATFORM_ANDROID_KHR)
-
-include(${CMAKE_CURRENT_LIST_DIR}/platform_android_adrenotools.cmake)
-
 # -----------------------------------------------------------------------------
 # Cross-compiled build tools (makesdna, makesrna, datatoc, msgfmt, shader_tool).
 # These generate source at build time and must run on the host, so they are
