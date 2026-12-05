@@ -105,6 +105,7 @@ jobs:
           BUILD="../blender_build_android/build_android_lite"
           cmake -S . -B "$BUILD" -G Ninja \
             -DCMAKE_TOOLCHAIN_FILE="$ANDROID_TOOLCHAIN_FILE" \
+            -DANDROID_NDK_ROOT="$ANDROID_NDK_ROOT" \
             -DANDROID_ABI="$ANDROID_ABI" \
             -DANDROID_PLATFORM="android-$ANDROID_API" \
             -DHOST_C_COMPILER="$ANDROID_HOST_CC" \
