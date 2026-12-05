@@ -86,3 +86,14 @@ These were identified in the old handoff, not yet revalidated against all curren
 - Active GLES branch: https://github.com/JamesHarris92/Blender-S10-Fork/tree/android-gles-dec1
 - December 1 release notes: https://blenderandroid.github.io/updates/2026-12-01-main-v5-3-0-android-20261130/
 - Historical GLES branch: https://github.com/JamesHarris92/Blender-S10-Fork/tree/android-gles-first-test
+
+
+## Additional build-path review (2026-12-05)
+
+- The previous GLES workflow `.github/workflows/android-gles-test.yml` was only present on the old experimental branch; the clean December 1 branch has no such workflow.
+- That old workflow used Ubuntu 24.04, Java 17, Android API 31, NDK package `30.0.14904198`, LFS/submodule downloads, and called the modified `build_apk.sh lite`.
+- The old `build_apk.sh` change was not just a backend toggle: it switched the output from the native APK package script to a Gradle assemble target and copied the resulting SDL/Gradle APK. The clean baseline script still follows the Vulkan/native package path. Any new workflow must be rebuilt intentionally from clean source, not copied as-is.
+- The old branch changed the manifest's Vulkan feature from required to optional. That is reasonable for a GLES-only APK but should be applied only as part of a coherent GLES build flavor; do not weaken the default Vulkan manifest on the clean branch.
+- The old branch changed CMake's Android OpenGL option to experimental opt-in and added `BLENDER_ANDROID_GLES` in `platform_android.cmake`, selecting SDL and disabling Vulkan/NativeActivity for that flavor. This is the broad build-system switch that needs to be audited carefully before porting.
+- The old workflow used NDK package `30.0.14904198`, while the clean `BUILDING.md` specifically documents `30.0.14904198-beta1`. Resolve that version discrepancy against the actual prebuilt dependency toolchain before creating a new workflow.
+- The old branch's workflow/build route is therefore not yet proven valid and has never yielded a tested APK. Keep it as a reference, not as a trusted build recipe.
