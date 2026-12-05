@@ -1,0 +1,78 @@
+name: Android Turnip Vulkan diagnostic
+
+on:
+  push:
+    branches:
+      - android-vulkan-diagnostic
+    paths:
+      - ".github/workflows/android-vulkan-diagnostic.yml"
+      - "source/blender/gpu/vulkan/vk_device.cc"
+      - "build_files/android/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-turnip-apk:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 360
+    steps:
+      - name: Check out Blender source
+        uses: actions/checkout@v4
+        with:
+          lfs: false
+          submodules: false
+          fetch-depth: 1
+
+      - name: Install host build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y git-lfs bison flex patchelf zip unzip ninja-build cmake pkg-config python3-pip clang-18
+
+      - name: Fetch Blender LFS files and prebuilt libraries
+        run: |
+          git config lfs.url https://projects.blender.org/blender/blender.git/info/lfs
+          git config --local credential.https://projects.blender.org.helper '!f() { echo username=; echo password=; }; f'
+          git lfs install --local
+          git lfs pull
+          git -c submodule.lib/linux_x64.update=checkout submodule update --init lib/linux_x64
+          git submodule update --init lib/android_arm64
+
+      - name: Set up Java and Android SDK
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Android command-line tools
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android SDK and NDK
+        run: |
+          yes | sdkmanager --licenses
+          sdkmanager "platform-tools" "platforms;android-35" "build-tools;35.0.1" "ndk;30.0.14904198-beta1"
+
+      - name: Fetch matching Vulkan headers
+        run: |
+          mkdir -p ../blender_build_android/lib/vulkan_headers
+          curl -fL https://github.com/KhronosGroup/Vulkan-Headers/archive/refs/tags/v1.4.341.tar.gz -o /tmp/vulkan-headers.tar.gz
+          tar -xzf /tmp/vulkan-headers.tar.gz -C /tmp
+          cp -R /tmp/Vulkan-Headers-1.4.341/include ../blender_build_android/lib/vulkan_headers/include
+
+      - name: Build SDL/Turnip diagnostic APK
+        env:
+          ANDROID_HOST_CC: clang-18
+          ANDROID_HOST_CXX: clang++-18
+        run: |
+          source build_files/android/env.sh
+          python3 build_files/android/build.py lite --turnip --debuggable
+          test -s ../blender_build_android/android_apk_stage_lite-turnip/blender-lite-turnip.apk
+
+      - name: Upload diagnostic APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: blender-lite-turnip-vkdiag
+          path: ../blender_build_android/android_apk_stage_lite-turnip/blender-lite-turnip.apk
+          if-no-files-found: error
+          retention-days: 14
