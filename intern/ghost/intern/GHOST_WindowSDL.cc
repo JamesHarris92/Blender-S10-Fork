@@ -55,9 +55,18 @@ GHOST_WindowSDL::GHOST_WindowSDL(GHOST_SystemSDL *system,
 
   /* creating the window _must_ come after setting attributes */
   sdl_win_ = SDL_CreateWindow(title, width, height, window_flags);
-  if (sdl_win_) {
-    SDL_SetWindowPosition(sdl_win_, left, top);
+  if (sdl_win_ == nullptr) {
+#ifdef __ANDROID__
+    SDL_LogError(SDL_LOG_CATEGORY_APPLICATION,
+                 "GHOST: SDL_CreateWindow failed (%ux%u, flags=0x%x): %s",
+                 width,
+                 height,
+                 unsigned(window_flags),
+                 SDL_GetError());
+#endif
+    return;
   }
+  SDL_SetWindowPosition(sdl_win_, left, top);
 
   /* now set up the rendering context. */
   if (setDrawingContextType(type) == GHOST_kSuccess) {
@@ -113,6 +122,13 @@ GHOST_Context *GHOST_WindowSDL::newDrawingContext(GHOST_TDrawingContextType type
         if (context->initializeDrawingContext()) {
           return context;
         }
+#ifdef __ANDROID__
+        SDL_LogError(SDL_LOG_CATEGORY_APPLICATION,
+                     "GHOST: OpenGL ES %d.%d context initialization failed: %s",
+                     context_major,
+                     minor,
+                     SDL_GetError());
+#endif
         delete context;
       }
       return nullptr;
