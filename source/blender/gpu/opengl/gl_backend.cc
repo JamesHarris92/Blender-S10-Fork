@@ -219,8 +219,10 @@ void GLBackend::platform_init()
     printf("Renderer: %s\n", renderer);
   }
 
-  /* Detect support level */
-  if (!(epoxy_gl_version() >= 43)) {
+  /* Detect support level. Desktop GL requires 4.3; the experimental GLES path requires 3.2. */
+  const bool is_desktop_gl = epoxy_is_desktop_gl();
+  const int gl_version = epoxy_gl_version();
+  if ((is_desktop_gl && gl_version < 43) || (!is_desktop_gl && gl_version < 32)) {
     support_level = GPU_SUPPORT_LEVEL_UNSUPPORTED;
   }
   else {
@@ -305,34 +307,41 @@ void GLBackend::platform_init()
       }
     }
 
-    /* Check SSBO bindings requirement. */
-    GLint max_ssbo_binds_vertex;
-    GLint max_ssbo_binds_fragment;
-    GLint max_ssbo_binds_compute;
-    glGetIntegerv(GL_MAX_VERTEX_SHADER_STORAGE_BLOCKS, &max_ssbo_binds_vertex);
-    glGetIntegerv(GL_MAX_FRAGMENT_SHADER_STORAGE_BLOCKS, &max_ssbo_binds_fragment);
-    glGetIntegerv(GL_MAX_COMPUTE_SHADER_STORAGE_BLOCKS, &max_ssbo_binds_compute);
-    GLint max_ssbo_binds = std::min(
-        {max_ssbo_binds_vertex, max_ssbo_binds_fragment, max_ssbo_binds_compute});
-    if (max_ssbo_binds < 12) {
-      std::cout << "Warning: Unsupported platform as it supports max " << max_ssbo_binds
-                << " SSBO binding locations\n";
-      support_level = GPU_SUPPORT_LEVEL_UNSUPPORTED;
+    if (is_desktop_gl) {
+      /* Check SSBO bindings requirement. */
+      GLint max_ssbo_binds_vertex;
+      GLint max_ssbo_binds_fragment;
+      GLint max_ssbo_binds_compute;
+      glGetIntegerv(GL_MAX_VERTEX_SHADER_STORAGE_BLOCKS, &max_ssbo_binds_vertex);
+      glGetIntegerv(GL_MAX_FRAGMENT_SHADER_STORAGE_BLOCKS, &max_ssbo_binds_fragment);
+      glGetIntegerv(GL_MAX_COMPUTE_SHADER_STORAGE_BLOCKS, &max_ssbo_binds_compute);
+      GLint max_ssbo_binds = std::min(
+          {max_ssbo_binds_vertex, max_ssbo_binds_fragment, max_ssbo_binds_compute});
+      if (max_ssbo_binds < 12) {
+        std::cout << "Warning: Unsupported platform as it supports max " << max_ssbo_binds
+                  << " SSBO binding locations\n";
+        support_level = GPU_SUPPORT_LEVEL_UNSUPPORTED;
+      }
+  
+      if (!epoxy_has_gl_extension("GL_ARB_shader_draw_parameters")) {
+        std::cout << "Error: The OpenGL implementation doesn't support ARB_shader_draw_parameters\n";
+        support_level = GPU_SUPPORT_LEVEL_UNSUPPORTED;
+      }
+  
+      if (!epoxy_has_gl_extension("GL_ARB_clip_control")) {
+        std::cout << "Error: The OpenGL implementation doesn't support ARB_clip_control\n";
+        support_level = GPU_SUPPORT_LEVEL_UNSUPPORTED;
+      }
+  
+      if (!epoxy_has_gl_extension("GL_ARB_get_texture_sub_image")) {
+        std::cout << "Error: The OpenGL implementation doesn't support ARB_get_texture_sub_image\n";
+        support_level = GPU_SUPPORT_LEVEL_UNSUPPORTED;
+      }
+  
     }
-
-    if (!epoxy_has_gl_extension("GL_ARB_shader_draw_parameters")) {
-      std::cout << "Error: The OpenGL implementation doesn't support ARB_shader_draw_parameters\n";
-      support_level = GPU_SUPPORT_LEVEL_UNSUPPORTED;
-    }
-
-    if (!epoxy_has_gl_extension("GL_ARB_clip_control")) {
-      std::cout << "Error: The OpenGL implementation doesn't support ARB_clip_control\n";
-      support_level = GPU_SUPPORT_LEVEL_UNSUPPORTED;
-    }
-
-    if (!epoxy_has_gl_extension("GL_ARB_get_texture_sub_image")) {
-      std::cout << "Error: The OpenGL implementation doesn't support ARB_get_texture_sub_image\n";
-      support_level = GPU_SUPPORT_LEVEL_UNSUPPORTED;
+    else {
+      std::cout << "Experimental OpenGL ES " << gl_version / 10 << "." << gl_version % 10
+                << " context detected. Renderer support is incomplete.\n";
     }
   }
 
