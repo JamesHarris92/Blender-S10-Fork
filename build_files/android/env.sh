@@ -22,7 +22,7 @@ case "$(uname -s)" in
   *)      echo "[blender-android] WARNING: unsupported host $(uname -s)" ;;
 esac
 export ANDROID_HOST_TAG
-export ANDROID_HOME="${ANDROID_HOME:-$ANDROID_HOME_DEFAULT}"
+export ANDROID_HOME="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-$ANDROID_HOME_DEFAULT}}"
 # Matched to whatever built lib/android_arm64: those libraries are clang 21,
 # and libc++ symbols they reference (__hash_memory) do not exist in the r28
 # runtime, so the app dies in dlopen before reaching any Blender code.
