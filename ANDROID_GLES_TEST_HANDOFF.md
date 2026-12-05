@@ -221,3 +221,8 @@ Updated: 2026-12-05 UTC
 
 ## SDK package name correction (2026-12-05)
 - First clean GLES workflow run 47498879100 passed host-tool installation and LFS/prebuilt fetch, then failed during SDK package installation because the workflow requested `ndk;30.0.14904198-beta1`. The package's SDK path is `ndk;30.0.14904198` (the beta suffix is not part of the SDK package directory/version string). Corrected both `ANDROID_NDK_VERSION` and the `sdkmanager` package argument to `30.0.14904198`. This is still the intended NDK r30 beta1 compiler release, not a change to another NDK revision.
+
+
+## Second GLES CI attempt (2026-12-05)
+- After correcting the SDK NDK package path, the next workflow run started successfully: **47499423828**, source commit `1e143c3ffa154cf461d4ff25405fba4c28880532`. It is currently checking out Blender source. This snapshot includes the GLES 3.2-only SDL context request correction in both `GHOST_SystemSDL.cc` and `GHOST_WindowSDL.cc`.
+- Previous run 47498879100 is a completed setup failure, not a code compile failure: `sdkmanager` could not find the incorrectly suffixed NDK package name.
