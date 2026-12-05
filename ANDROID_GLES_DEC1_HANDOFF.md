@@ -264,3 +264,15 @@ Google has retired the standalone Android SDK `tools` package. The setup action'
 - Workflow file: `.github/workflows/android-gles-test.yml`
 - The change should trigger a fresh run on `android-gles-dec1`. Check the new run and continue from its first failure/success. Do not treat this SDK setup fix as a successful build.
 - Original December 1 `android` branch remains untouched.
+
+
+## Dec 5 CI correction — NDK package identifier
+
+The second CI attempt (run 47506610817, commit 1ee7dd2) passed SDK setup but failed at “Install pinned Android packages” because it requested the literal package ID `ndk;30.0.14904198-beta1`. The Android SDK package identifier does not include the beta suffix: it is `ndk;30.0.14904198`, installed under `$ANDROID_HOME/ndk/30.0.14904198`. The build documentation had conflated the display label/version suffix with the SDK package path. The previous experimental workflow also used the unsuffixed identifier; that known-good detail was missed.
+
+Corrected together:
+- `build_files/android/env.sh`: default NDK directory changed to `30.0.14904198`.
+- `build_files/android/BUILDING.md`: install command uses package ID `ndk;30.0.14904198` and enables channel 3 so preview packages are visible.
+- `.github/workflows/android-gles-test.yml`: installs the same exact package ID with `--channel=3`.
+
+Do not downgrade to NDK r28 or older. The Android arm64 prebuilt dependency bundle requires NDK r30; this is a package-path correction, not a toolchain downgrade.

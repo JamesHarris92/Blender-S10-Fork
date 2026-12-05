@@ -59,7 +59,7 @@ jobs:
       - name: Install pinned Android packages
         run: |
           yes | sdkmanager --licenses >/dev/null
-          sdkmanager "platform-tools" "build-tools;35.0.1" "platforms;android-35" "ndk;30.0.14904198-beta1"
+          sdkmanager --channel=3 "platform-tools" "build-tools;35.0.1" "platforms;android-35" "ndk;30.0.14904198"
 
       - name: Fetch Blender LFS data and prebuilt dependencies
         run: |

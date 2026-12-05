@@ -98,7 +98,7 @@ The SDK comes from the command line tools. Unpack them anywhere and let
 export ANDROID_HOME="$HOME/android-sdk"
 export JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64
 "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" \
-  "ndk;30.0.14904198-beta1" "platform-tools" \
+  "ndk;30.0.14904198" "platform-tools" \
   "build-tools;35.0.1" "platforms;android-35"
 ```
 
@@ -114,7 +114,7 @@ brew install --cask android-commandlinetools     # sdkmanager, adb, aapt2…
 
 ```bash
 export JAVA_HOME=/opt/homebrew/opt/openjdk/libexec/openjdk.jdk/Contents/Home
-sdkmanager "ndk;30.0.14904198-beta1" "platform-tools" \
+sdkmanager --channel=3 "ndk;30.0.14904198" "platform-tools" \
            "build-tools;35.0.1" "platforms;android-35"
 ```
 
