@@ -176,6 +176,7 @@ static void vk_log_device_diagnostics(const VolkDeviceTable &table,
                                       uint32_t queue_family)
 {
   constexpr const char *tag = "blender-vkdiag";
+  __android_log_print(ANDROID_LOG_INFO, tag, "starting Vulkan dispatch diagnostic");
   size_t null_candidates = 0;
 #define VK_DIAG_CHECK(fn) \
   do { \
