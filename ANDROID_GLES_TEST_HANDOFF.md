@@ -212,3 +212,8 @@ Updated: 2026-12-05 UTC
 
 ## Build snapshot note (2026-12-05)
 - GLES run 47498879100 was triggered from commit `a947f7f626f9c38d801c6aa5930c020f3de1c20d`. Subsequent branch commits only removed an unused framebuffer-fetch preamble directive (the capability is forcibly disabled) and updated the handoff. The active run therefore tests the same substantive GLES implementation, though it does not include that cleanup.
+
+
+## SDL GLES context version correction (2026-12-05)
+- Audited `GHOST_SystemSDL.cc` and `GHOST_WindowSDL.cc`: both already request `SDL_GL_CONTEXT_PROFILE_ES` and attempt GLES 3.2 first. However, both then fell back to 3.1 and 3.0 even though `GLBackend::capabilities_init()` asserts GLES >= 3.2. Changed Android `last_minor` from 0 to 2 in both paths. The Android SDL route now requests GLES 3.2 only, matching Blender's backend minimum instead of potentially creating an invalid lower-version context.
+- These two context-loop edits landed after active CI run 47498879100 was triggered, so the current first APK build snapshot does not include them. They will be included in the next build attempt if the current run gets through configure/compile.
