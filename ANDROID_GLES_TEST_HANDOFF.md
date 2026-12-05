@@ -217,3 +217,7 @@ Updated: 2026-12-05 UTC
 ## SDL GLES context version correction (2026-12-05)
 - Audited `GHOST_SystemSDL.cc` and `GHOST_WindowSDL.cc`: both already request `SDL_GL_CONTEXT_PROFILE_ES` and attempt GLES 3.2 first. However, both then fell back to 3.1 and 3.0 even though `GLBackend::capabilities_init()` asserts GLES >= 3.2. Changed Android `last_minor` from 0 to 2 in both paths. The Android SDL route now requests GLES 3.2 only, matching Blender's backend minimum instead of potentially creating an invalid lower-version context.
 - These two context-loop edits landed after active CI run 47498879100 was triggered, so the current first APK build snapshot does not include them. They will be included in the next build attempt if the current run gets through configure/compile.
+
+
+## SDK package name correction (2026-12-05)
+- First clean GLES workflow run 47498879100 passed host-tool installation and LFS/prebuilt fetch, then failed during SDK package installation because the workflow requested `ndk;30.0.14904198-beta1`. The package's SDK path is `ndk;30.0.14904198` (the beta suffix is not part of the SDK package directory/version string). Corrected both `ANDROID_NDK_VERSION` and the `sdkmanager` package argument to `30.0.14904198`. This is still the intended NDK r30 beta1 compiler release, not a change to another NDK revision.
