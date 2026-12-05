@@ -137,3 +137,10 @@ Updated: 2026-12-05 UTC
 - Khronos' desktop `GL_ARB_shader_draw_parameters` defines `gl_BaseInstanceARB`, `gl_BaseVertexARB`, and `gl_DrawIDARB`, but it is a desktop extension and cannot be emitted unconditionally in an ES 3.2 preamble.
 - Texture readback investigation: `GLFrameBuffer::read()` already uses `glReadPixels`, and `GLTexture::framebuffer_get(mip)` can create/cache a framebuffer attachment for a texture mip. This gives us a plausible GLES readback fallback for ordinary 2D textures. Layered/3D/cube cases require explicit layer attachment handling and should not be treated as solved by the simple 2D route.
 - The direct `glGetTextureSubImage` call occurs in both texture-view and normal readback branches. A fallback should preserve view mip/layer offsets, format/type conversion, and the existing readback dimensions.
+
+
+## GLES texture-view extension implementation (2026-12-05)
+- Updated `source/blender/gpu/opengl/gl_texture.cc` so texture-view creation now selects the desktop `glTextureView` entry point on desktop GL, or `glTextureViewOES` only when `GL_OES_texture_view` is advertised on GLES.
+- If the GLES driver does not advertise `GL_OES_texture_view`, texture-view initialization now returns `false` instead of calling the desktop entry point and leaving an invalid GL call. This is a deliberate fail-closed behavior; it does not emulate texture views.
+- Khronos' ES extension header defines `glTextureViewOES` as the OES-suffixed function for `GL_OES_texture_view`. The exact function's availability in the pinned Android Epoxy build still needs compile verification, and support on the S10+ driver still needs runtime verification.
+- No APK or runtime test has been produced for this GLES branch.
