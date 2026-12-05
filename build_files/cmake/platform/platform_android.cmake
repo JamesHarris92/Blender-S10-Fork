@@ -73,6 +73,9 @@ endforeach()
 string(APPEND CMAKE_CXX_FLAGS
   " -include ${CMAKE_SOURCE_DIR}/build_files/android/compat/atomic_ref_compat.hpp")
 
+option(BLENDER_ANDROID_GLES "Build the Android SDL/OpenGL ES path instead of NativeActivity/Vulkan" OFF)
+
+if(NOT BLENDER_ANDROID_GLES)
 # Blender needs newer Vulkan headers than the NDK ships. NDK 28 is at header
 # version 275, which predates VK_KHR_dynamic_rendering_local_read that GHOST
 # uses unconditionally. Every other platform gets these from lib/<platform>/vulkan;
@@ -105,6 +108,7 @@ endif()
 find_library(VULKAN_LIBRARY vulkan REQUIRED)
 set(VULKAN_LIBRARIES ${VULKAN_LIBRARY})
 set(VULKAN_FOUND ON)
+endif()
 
 # Find harvested libs by rooting into their prefixes, never host paths.
 set(CMAKE_FIND_ROOT_PATH_MODE_PROGRAM BOTH)
@@ -171,6 +175,21 @@ set(Ceres_ROOT ${LIBDIR}/ceres)
 set(HARU_ROOT_DIR ${LIBDIR}/haru)
 set(FFTW3_ROOT_DIR ${LIBDIR}/fftw3)
 set(openpgl_ROOT ${LIBDIR}/openpgl)
+
+if(BLENDER_ANDROID_GLES)
+  # Keep the SDL/Gradle Activity path for GLES; do not initialize NativeActivity/Vulkan.
+  set(WITH_VULKAN_BACKEND OFF)
+  set(WITH_GHOST_ANDROID OFF)
+  set(WITH_GHOST_SDL ON)
+  set(WITH_SDL ON)
+  set(WITH_OPENGL_BACKEND ON)
+else()
+  set(WITH_VULKAN_BACKEND ON)
+  set(WITH_GHOST_ANDROID ON)
+  add_definitions(-DWITH_GHOST_ANDROID)
+  add_definitions(-DVK_USE_PLATFORM_ANDROID_KHR)
+  include(${CMAKE_CURRENT_LIST_DIR}/platform_android_adrenotools.cmake)
+endif()
 
 # Vulkan surface from the NDK sysroot.
 set(WITH_VULKAN_BACKEND ON)
