@@ -163,4 +163,14 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: blender-android-gles-first-test
-          path: artifacts/*.apk\n          retention-days: 14
+          path: artifacts/*.apk
+          retention-days: 14
+
+
+      - name: Upload native debug symbols
+        if: always() && hashFiles('artifacts/debug/*') != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: blender-android-gles-debug-symbols
+          path: artifacts/debug/*
+          retention-days: 14
