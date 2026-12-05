@@ -124,14 +124,31 @@ bool GLTexture::init_internal(gpu::Texture *src, bool use_stencil)
   GLenum internal_format = to_gl_internal_format(format_);
   target_ = to_gl_target(type_);
 
-  glTextureView(tex_id_,
-                target_,
-                gl_src->tex_id_,
-                internal_format,
-                mip_min_,
-                mipmaps_,
-                view_layer_start_,
-                layer_count());
+  if (epoxy_is_desktop_gl()) {
+    glTextureView(tex_id_,
+                  target_,
+                  gl_src->tex_id_,
+                  internal_format,
+                  mip_min_,
+                  mipmaps_,
+                  view_layer_start_,
+                  layer_count());
+  }
+  else if (epoxy_has_gl_extension("GL_OES_texture_view")) {
+    glTextureViewOES(tex_id_,
+                     target_,
+                     gl_src->tex_id_,
+                     internal_format,
+                     mip_min_,
+                     mipmaps_,
+                     view_layer_start_,
+                     layer_count());
+  }
+  else {
+    /* Texture views are optional in GLES. Fail texture initialization cleanly instead of calling
+     * the desktop-only entry point and leaving a GL error behind. */
+    return false;
+  }
 
   debug::object_label(GL_TEXTURE, tex_id_, name_.c_str());
 
