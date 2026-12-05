@@ -124,14 +124,31 @@ bool GLTexture::init_internal(gpu::Texture *src, bool use_stencil)
   GLenum internal_format = to_gl_internal_format(format_);
   target_ = to_gl_target(type_);
 
-  glTextureView(tex_id_,
-                target_,
-                gl_src->tex_id_,
-                internal_format,
-                mip_min_,
-                mipmaps_,
-                view_layer_start_,
-                layer_count());
+  if (epoxy_is_desktop_gl()) {
+    glTextureView(tex_id_,
+                  target_,
+                  gl_src->tex_id_,
+                  internal_format,
+                  mip_min_,
+                  mipmaps_,
+                  view_layer_start_,
+                  layer_count());
+  }
+  else if (epoxy_has_gl_extension("GL_OES_texture_view")) {
+    glTextureViewOES(tex_id_,
+                     target_,
+                     gl_src->tex_id_,
+                     internal_format,
+                     mip_min_,
+                     mipmaps_,
+                     view_layer_start_,
+                     layer_count());
+  }
+  else {
+    /* Texture views are optional in GLES. Fail texture initialization cleanly instead of calling
+     * the desktop-only entry point and leaving a GL error behind. */
+    return false;
+  }
 
   debug::object_label(GL_TEXTURE, tex_id_, name_.c_str());
 
@@ -492,6 +509,27 @@ void GLTexture::read(int mip, eGPUDataFormat type, void *data)
   GLenum gl_type = to_gl(type);
 
   const int3 extent = mip_size_get(mip);
+
+  if (!epoxy_is_desktop_gl()) {
+    /* GLES 3.2 does not provide glGetTextureSubImage. Read a 2D texture through a temporary
+     * framebuffer attachment instead. Keep layered and 3D textures out of this first fallback:
+     * glReadPixels reads one framebuffer image, not an arbitrary layered texture volume. */
+    if (type_ != GPU_TEXTURE_2D) {
+      BLI_assert_msg(false, "GLES texture readback currently supports 2D textures only");
+      return;
+    }
+
+    const int area[4] = {0, 0, extent.x, extent.y};
+    const GPUFrameBufferBits plane = GPU_texture_has_depth_format(this) ? GPU_DEPTH_BIT :
+                                                                           GPU_COLOR_BIT;
+    GLFrameBuffer *read_framebuffer = static_cast<GLFrameBuffer *>(framebuffer_get(mip));
+    /* attachment_set() marks the FBO dirty; bind it once to apply the new mip attachment before
+     * GLFrameBuffer::read() binds it for reading. */
+    read_framebuffer->bind(false);
+    read_framebuffer->read(
+        plane, type, area, GPU_texture_component_len(format_), 0, data);
+    return;
+  }
 
   if (is_texture_view() && format_get() == source_texture_->format_get()) {
     /* Read from the source texture, since OpenGL drivers don't seem to handle dimensions well,
