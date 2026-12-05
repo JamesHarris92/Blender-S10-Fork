@@ -190,6 +190,10 @@ void GLBackend::platform_init()
     device = GPU_DEVICE_SOFTWARE;
     driver = GPU_DRIVER_SOFTWARE;
   }
+  else if (strstr(vendor, "Qualcomm") || strstr(renderer, "Adreno")) {
+    device = GPU_DEVICE_QUALCOMM;
+    driver = GPU_DRIVER_OFFICIAL;
+  }
   else if (strstr(vendor, "Microsoft")) {
     /* Qualcomm devices use Mesa's GLOn12, which claims to be vended by Microsoft */
     if (strstr(renderer, "Qualcomm")) {
@@ -340,7 +344,7 @@ void GLBackend::platform_init()
     }
     else {
       std::cout << "Experimental OpenGL ES " << gl_version / 10 << "." << gl_version % 10
-                << " context detected. Renderer support is incomplete.\\n";
+                << " context detected. Renderer support is incomplete.\n";
     }
   }
 
