@@ -19,7 +19,7 @@ Updated: 2026-12-05 UTC
 - Writable fork: `JamesHarris92/Blender-S10-Fork`
 - Working branch: `android-gles-first-test`
 - Base commit: `ee5957e36dc9330f84fa0b8569748f98b05233d9`
-- Latest source commit: `2373cd524a7b6efcca79481a64c158b4fc40ae0d`
+- Latest branch commit (including handoff): `ca7aa86076a3dbcc8da12b9d679fc31f0adb5142`
 - Source commit message: `Android: add opt-in SDL OpenGL ES context path`
 
 ## Changes committed
@@ -42,7 +42,7 @@ Updated: 2026-12-05 UTC
 ## Verification so far
 - The fork is writable and the branch was created successfully.
 - Source commits were created and their GitHub diffs were fetched and reviewed.
-- The changes currently touch four source files listed above.
+- The initial GLES bring-up changes touched four source files; subsequent compatibility work additionally changed `source/blender/gpu/opengl/gl_state.cc`, `gl_context.cc`, and `gl_framebuffer.cc`.
 - The CMake option is opt-in, so default Android builds do not change.
 - No source compilation, CMake configure, APK packaging, installation, or phone test has been run.
 - No APK artifact exists yet.
@@ -50,9 +50,11 @@ Updated: 2026-12-05 UTC
 
 ## Important remaining blockers
 - The backend now has a preliminary API-aware GLES 3.2 branch, but it has not been compiled or device-tested. It deliberately does not claim full GLES compatibility.
-- `gl_state.cc` still contains desktop-oriented state calls such as `glClipControl`, desktop multisample/cube-map state, and other enum/feature assumptions that need an ES-safe audit.
-- The GL default-framebuffer assumptions (`GL_FRONT_LEFT` / `GL_BACK_LEFT`, stereo queries) also need an ES-safe audit before expecting a stable viewport.
-- Shader generation still hardcodes GLSL 4.30 and desktop-only extensions; the GLES shader preamble and required built-ins remain a major blocker. Do not expect Workbench to render until this is addressed.
+- The first GLES compatibility pass now guards several desktop-only state calls in `gl_state.cc`, avoids desktop stereo/default-buffer selectors in `gl_context.cc`, and replaces desktop `glDrawBuffer` calls with GLES-compatible `glDrawBuffers`. These are source-reviewed only; behavior still needs compilation and runtime verification.
+- The GLES logical `front_left` wrapper currently aliases the single `GL_BACK` drawable buffer. Verify this does not break any code that assumes front/back are distinct.
+- Shader generation still hardcodes GLSL 4.30 and desktop-only extensions. The investigation confirmed the preamble is assembled in `gl_shader.cc` through four stage-specific `glsl_patch_*_get()` functions and `gpu_shader_glsl_extension.glsl` is a runtime-generated extension reference.
+- GLES 3.2 requires `#version 320 es`; simply changing the version is insufficient. The vertex preamble currently requires `GL_ARB_shader_draw_parameters` and maps `gpu_BaseInstance` to `gl_BaseInstanceARB`. A GLES adapter must detect `GL_EXT_shader_draw_parameters` (and map its GLES built-ins if available) or provide a real draw-batching/base-instance fallback. Do not silently define base instance as zero without proving all draw paths are compatible.
+- Geometry shaders and compute shaders are part of GLES 3.2, but desktop-only extension names and built-ins must be filtered per API. Keep shader preambles separate for desktop GL and GLES to avoid regressions.
 - The first target should be an experimental launch/Workbench smoke test; EEVEE and broad shader/readback compatibility are later work.
 
 ## Build environment status
@@ -65,7 +67,7 @@ Updated: 2026-12-05 UTC
 
 ## Next actions
 1. Continue auditing remaining OpenGL backend files for desktop-only calls and enum assumptions; confirm the framebuffer changes against the pinned GLES headers.
-2. Audit and adapt the shader preamble for GLES 3.2; shader compatibility remains the largest blocker.
+2. Design the GLES shader preamble as a separate adapter: select `#version 320 es`, emit only supported GLES extensions, and resolve `gpu_BaseInstance` / draw-parameter behavior before enabling shader compilation.
 3. Verify the exact SDL3 version bundled/used by this source and confirm the ES profile attribute constants against its headers.
 4. Provision a Linux build runner with the official host/Android dependency trees, NDK r30 beta1, SDK/build tools, CMake 3.26+, Ninja, and Java. Do not use the NativeActivity package script as a substitute for the SDL Gradle route.
 5. Recover the exact SDL Gradle configure invocation, configure with `-DWITH_OPENGL_BACKEND=ON`, build/package the APK, inspect it, then test on the S10+ and record the first runtime logs.
