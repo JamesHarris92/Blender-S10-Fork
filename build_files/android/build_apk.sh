@@ -39,7 +39,9 @@ ADRENOTOOLS_ARGS=()
 OIDN_ARGS=()
 [ -z "${BLENDER_ANDROID_OIDN_ROOT:-}" ] || OIDN_ARGS=(-DANDROID_OIDN_ROOT="$BLENDER_ANDROID_OIDN_ROOT")
 GLES_ARGS=()
-[ "$GLES" = "1" ] && GLES_ARGS=(-DBLENDER_ANDROID_GLES=ON)
+if [ "$GLES" = "1" ]; then
+  GLES_ARGS=(-DBLENDER_ANDROID_GLES=ON -DCMAKE_INSTALL_PREFIX="$BUILD/install")
+fi
 FEATURES="build_files/android/android_features_$CONFIG.cmake"
 
 # A CMake build dir records its own absolute path; if it was moved, cmake refuses
