@@ -191,3 +191,23 @@ Compatibility caveats still open:
 - Backend capability initialization and all desktop-only state/framebuffer calls still need a complete GLES audit.
 
 Validation status: source-level inspection only. No compile/configure/Gradle package/APK build or device test has been run. The December 1 `android` baseline is untouched.
+
+
+## GLES state, texture, framebuffer, and capability adapters (2026-12-05)
+
+Additional targeted compatibility changes are now committed:
+
+- `gl_state.cc`: ported the reviewed GLES guards from the earlier experiment. Desktop-only seamless-cubemap/multisample enables, provoking-vertex and clip-control calls, polygon/line smoothing, and desktop program-point-size state are skipped on GLES. GLES vertex shaders own point size.
+- `gl_framebuffer.cc`: two single-buffer selections now use `glDrawBuffers(1, ...)` instead of desktop `glDrawBuffer`.
+- `gl_texture.cc`: texture views now use `GL_OES_texture_view` when available and fail cleanly when unsupported; GLES 2D texture readback uses a temporary framebuffer plus read-pixels path because GLES 3.2 lacks desktop `glGetTextureSubImage`. The initial fallback intentionally rejects non-2D readback rather than silently returning incorrect data.
+- `gl_backend.cc` capability initialization now uses GLES 3.2 version assertions, queries varying limits with `GL_MAX_VARYING_VECTORS`, and reports geometry shader/multi-viewport/sRGB-view/stencil-texturing/derivative-control support according to API-specific capability checks. Derivative control recognizes `GL_OES_derivative_control` on GLES.
+
+Commits:
+- `84fb57f9d0ad60fc1480c8d0e6dbb8ed9de22e62` — GLES texture-view and readback fallbacks.
+- `b6c21046ab5b12cf433ca905132dc269f152529b7` — desktop-only GL state guards.
+- `c93ff007e79e716ede3b8836ed7235caf3bf4aa0` — GLES-compatible framebuffer draw-buffer calls.
+- `e68a5cb29336bff6d09b33f6753c6b65e31ba071` — GLES 3.2 capability initialization.
+
+Review note: the state and framebuffer changes were compared line-by-line against the previous experimental branch before being ported; only the GLES-specific hunks were carried over. The original December 1 `android` branch remains unchanged.
+
+Still open: full indirect/multi-draw and base-instance handling, audit of every desktop-only API/extension, texture view/readback coverage beyond the initial fallback, and shader-source validation. No build or device test has been run yet.
