@@ -218,3 +218,30 @@ Still open: full indirect/multi-draw and base-instance handling, audit of every 
 - `gl_batch.cc` now has an explicit GLES branch for multi-draw-indirect. A single indirect command is routed through the GLES single-draw indirect entry point; counts greater than one are rejected with an explicit assertion/early return until a verified GLES multi-draw extension or CPU fallback is implemented. Desktop multi-draw remains unchanged.
 - Commit: `136a94ba897081d35a94ef4d1ebaac3ec244b7a5`.
 - This is a correctness guard, not complete feature parity. GLES indirect command base-instance semantics still need validation/adapter work.
+
+
+## GLES packaging correction and first CI build started (2026-12-05)
+
+### Important CMake correction
+A fresh end-to-end review found an unconditional Vulkan setup block immediately after the GLES/Vulkan conditional in `build_files/cmake/platform/platform_android.cmake`. It re-enabled `WITH_VULKAN_BACKEND` and `WITH_GHOST_ANDROID` even when `BLENDER_ANDROID_GLES=ON`, defeating the GLES selection. Removed that duplicate unconditional block; the Vulkan headers/loader/adrenotools setup now remains inside the non-GLES branch only.
+- Commit: `78b6f15e149389263691db228faa23fa4872e609`.
+
+### Dependency correction
+The Android platform file did not explicitly discover Epoxy or SDL3 even though the GLES path requires both. Added `find_package_wrapper(Epoxy REQUIRED)` and conditional `find_package_wrapper(SDL3 REQUIRED)` when `WITH_SDL` is enabled.
+- Commit: `38aa260985488ffc3fa656fae66d1e9be5f109e5`.
+
+### First automated build workflow
+Created `.github/workflows/android-gles-test.yml`. It:
+- Uses Ubuntu 24.04, Clang 18, Java 17, Android API 31 / platform 35, build-tools 35.0.1, NDK r30 beta1.
+- Fetches Blender LFS assets from projects.blender.org and initializes the Linux host-tools and Android arm64 dependency submodules.
+- Builds the lite host code generators, configures the dedicated Android GLES flavor, then runs the standard CMake/Gradle `gradle_assemble` packaging route (not the legacy NativeActivity packager).
+- Checks the resulting APK and uploads it as a 14-day GitHub Actions artifact.
+
+Workflow commit: `636ea0f83d299b5b4fa89499ac3ef3b7538919f2`.
+First build run has been successfully queued by GitHub:
+- Run ID: `47506332196`
+- URL: https://github.com/JamesHarris92/Blender-S10-Fork/actions/runs/47506332196
+- Trigger: push to `android-gles-dec1`
+- At handoff update time: queued; no build result or APK yet.
+
+This is the first actual CI build attempt. A queued run only confirms the workflow was accepted; it does not mean compilation or APK assembly has succeeded. The first result will expose real configure/compile/packaging blockers. The original December 1 `android` Vulkan branch remains unchanged.
