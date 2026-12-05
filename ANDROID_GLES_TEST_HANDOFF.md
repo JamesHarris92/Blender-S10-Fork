@@ -114,3 +114,12 @@ Updated: 2026-12-05 UTC
 - `glCopyImageSubData` is part of OpenGL ES 3.2 core, so it should **not** be treated as a desktop-only blocker for the requested ES 3.2 context. The earlier bullet listing it among possible blockers is superseded by this correction.
 - `glTextureView` is not an ES 3.2 core function; GLES implementations expose texture views through `GL_OES_texture_view` / `glTextureViewOES` (or vendor-equivalent extension). The current unconditional unsuffixed call needs an extension-aware path or a fallback that avoids texture views.
 - Khronos' ES 3.2 specification confirms `CopyImageSubData` is part of the core ES API; the ES extension registry lists `GL_OES_texture_view`. The target phone's actual extension string still needs runtime confirmation.
+
+
+## First implementation step: GLES-safe SSBO readback (2026-12-05)
+- Changed `source/blender/gpu/opengl/gl_storage_buffer.cc` in commit `bcadd9b33c18ad8794aa66a28a7f4f65e51d6fb8`.
+- Removed the unconditional dependency on `glBufferStorage` + `GL_MAP_PERSISTENT_BIT` for the asynchronous host-readback buffer. It now allocates ordinary `GL_STREAM_READ` storage and maps only after the GPU copy fence completes.
+- Replaced the non-DSA synchronous `glGetBufferSubData` path with `glMapBufferRange(..., GL_MAP_READ_BIT)`, copy, and unmap. GLES 3.x supports buffer mapping; `glGetBufferSubData` is desktop-only.
+- Changed the post-copy barrier to `GL_BUFFER_UPDATE_BARRIER_BIT`, matching the subsequent buffer-map/read operation rather than relying on client-mapped persistent storage.
+- This is an initial compatibility implementation, not yet compiled. It trades persistent-map efficiency for a portable readback path and keeps the async fence behavior.
+- Follow-up required: check every caller's expectation for `async_flush_to_host()`, ensure failed map results are handled in release builds, and compile/test on CI. The persistent pointer member is currently left in place but no longer assigned by this path; it can be removed after confirming no other use.
