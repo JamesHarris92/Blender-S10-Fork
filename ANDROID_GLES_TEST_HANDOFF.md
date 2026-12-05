@@ -2,6 +2,12 @@
 
 Updated: 2026-12-05 UTC
 
+## Latest GLES work (source-level, not yet compiled)
+- `725978f918`: guarded desktop-only GL state calls in `gl_state.cc` (seamless cube-map/multisample enables, provoking-vertex selection, clip control, polygon/line smoothing, and legacy point-size state) so GLES contexts do not issue unsupported desktop commands.
+- `e2241eb8b3`: guarded desktop stereo-buffer queries and desktop front/back-left selectors in `gl_context.cc`; GLES logical front/back wrappers now use the single `GL_BACK` drawable buffer.
+- `9b180cacf9`: replaced the remaining `glDrawBuffer` calls in `gl_framebuffer.cc` with the GLES 3-compatible `glDrawBuffers` API.
+- These are reviewed source edits only. No compile or Android runtime test has been run; shader compatibility remains a major blocker.
+
 ## Goal and constraints
 - Target: Samsung Galaxy S10+ (SM-G975U, Adreno 640).
 - User is Android-only; no PC is available.
@@ -58,7 +64,8 @@ Updated: 2026-12-05 UTC
 - Do not invent a build runner or label a source commit as a test build. A real Android-capable build environment must be provisioned before APK creation.
 
 ## Next actions
-1. Audit and patch `gl_state.cc`, `GLContext` default framebuffer setup, and the shader preamble for GLES 3.2; preserve desktop behavior.
-2. Verify the exact SDL3 version bundled/used by this source and confirm the ES profile attribute constants against its headers.
-3. Provision a Linux build runner with the official host/Android dependency trees, NDK r30 beta1, SDK/build tools, CMake 3.26+, Ninja, and Java. Do not use the NativeActivity package script as a substitute for the SDL Gradle route.
-4. Recover the exact SDL Gradle configure invocation, configure with `-DWITH_OPENGL_BACKEND=ON`, build/package the APK, inspect it, then test on the S10+ and record the first runtime logs.
+1. Continue auditing remaining OpenGL backend files for desktop-only calls and enum assumptions; confirm the framebuffer changes against the pinned GLES headers.
+2. Audit and adapt the shader preamble for GLES 3.2; shader compatibility remains the largest blocker.
+3. Verify the exact SDL3 version bundled/used by this source and confirm the ES profile attribute constants against its headers.
+4. Provision a Linux build runner with the official host/Android dependency trees, NDK r30 beta1, SDK/build tools, CMake 3.26+, Ninja, and Java. Do not use the NativeActivity package script as a substitute for the SDL Gradle route.
+5. Recover the exact SDL Gradle configure invocation, configure with `-DWITH_OPENGL_BACKEND=ON`, build/package the APK, inspect it, then test on the S10+ and record the first runtime logs.
