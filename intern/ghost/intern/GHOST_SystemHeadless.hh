@@ -13,7 +13,7 @@
 #include "GHOST_System.hh"
 #include "GHOST_WindowNULL.hh"
 
-#if defined(WITH_OPENGL_BACKEND) && defined(__linux__)
+#if defined(WITH_OPENGL_BACKEND) && defined(__linux__) && !defined(__ANDROID__)
 #  include "GHOST_ContextEGL.hh"
 #endif
 #ifdef WITH_VULKAN_BACKEND

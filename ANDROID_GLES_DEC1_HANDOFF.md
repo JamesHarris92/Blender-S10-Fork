@@ -304,3 +304,16 @@ Two separate workflow/build defects were identified:
 2. **The atomic_ref polyfill was not reaching C++ compilation.** The platform file used `string(APPEND CMAKE_CXX_FLAGS ...)` while it is loaded during toolchain initialization, before `project()` initializes compiler flags. The generated compiler command therefore contained no `-include atomic_ref_compat.hpp`. Replaced this with C++-only directory `add_compile_options` entries, which persist through compiler initialization and apply to Android C++ targets.
 
 These are corrections to the actual causes visible in the build log, not speculative edits to Blender's algorithm. The next CI run must confirm that the compiler command selects NDK r30 and includes the compatibility header before proceeding. No APK was produced in run #4. Do not describe the build as successful until the APK is assembled and package contents verified.
+
+
+## Dec 5 CI run #5 — EGL headless context link failure
+
+Run: https://github.com/JamesHarris92/Blender-S10-Fork/actions/runs/47510589939 (commit `e3ddd7b97f177c44f9a8cb25fff64b0a92143cd8`).
+
+The two prior fixes are now confirmed by the build: the configure and compile steps used the explicitly selected NDK r30, the atomic_ref compatibility header was accepted, and the Android target compiled through to the final link stage. The link then failed with an undefined reference to `GHOST_ContextEGL::GHOST_ContextEGL(...)`, originating from `GHOST_SystemHeadless::createOffscreenContext()` in `GHOST_SystemHeadless.hh`.
+
+Root cause: `GHOST_SystemHeadless.hh` selected its Linux EGL offscreen-context branch using `defined(__linux__)`. Android's Clang target also defines the Linux platform macro, so that branch was compiled for Android. But `intern/ghost/CMakeLists.txt` deliberately compiles `GHOST_ContextEGL.cc` only under `UNIX AND NOT APPLE AND NOT ANDROID`; the Android GLES window path uses SDL's `GHOST_ContextSDL` instead. Thus the Android object referenced an EGL constructor that was correctly absent from the Android source list.
+
+Fix committed: restrict the Linux-only headless EGL branch to non-Android with `&& !defined(__ANDROID__)`. This leaves normal Linux EGL builds unchanged and prevents Android from creating an unsupported Linux-headless EGL reference. Android's actual SDL window/offscreen context implementation remains the selected GLES context path.
+
+No APK was produced in run #5. The next build should verify this platform-guard correction and continue to APK packaging. The original `android` Vulkan branch remains untouched.
