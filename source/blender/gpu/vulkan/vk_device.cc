@@ -10,6 +10,12 @@
 #include <fmt/ranges.h>
 #include <sstream>
 
+#if defined(__ANDROID__)
+#  include <android/log.h>
+#  include <sys/uio.h>
+#  include <unistd.h>
+#endif
+
 #include "CLG_log.h"
 
 #include "vk_backend.hh"
@@ -163,6 +169,143 @@ void VKDevice::deinit()
   is_initialized_ = false;
 }
 
+#if defined(__ANDROID__)
+/* Diagnostic-only probe for the null Vulkan dispatch crash on Android. */
+static void vk_log_device_diagnostics(const VolkDeviceTable &table,
+                                      VkDevice vk_device,
+                                      uint32_t queue_family)
+{
+  constexpr const char *tag = "blender-vkdiag";
+  size_t null_candidates = 0;
+#define VK_DIAG_CHECK(fn) \
+  do { \
+    const bool is_null = table.fn == nullptr; \
+    null_candidates += is_null; \
+    __android_log_print(is_null ? ANDROID_LOG_WARN : ANDROID_LOG_INFO, \
+                        tag, "Volk candidate %s: %s", #fn, is_null ? "NULL" : "present"); \
+  } while (false)
+
+  VK_DIAG_CHECK(vkCmdBindDescriptorSets);
+  VK_DIAG_CHECK(vkCmdBindIndexBuffer);
+  VK_DIAG_CHECK(vkCmdBlitImage);
+  VK_DIAG_CHECK(vkCmdClearAttachments);
+  VK_DIAG_CHECK(vkCmdClearColorImage);
+  VK_DIAG_CHECK(vkCmdClearDepthStencilImage);
+  VK_DIAG_CHECK(vkCmdCopyBufferToImage);
+  VK_DIAG_CHECK(vkCmdCopyImage);
+  VK_DIAG_CHECK(vkCmdCopyImageToBuffer);
+  VK_DIAG_CHECK(vkCmdCopyQueryPoolResults);
+  VK_DIAG_CHECK(vkCmdDraw);
+  VK_DIAG_CHECK(vkCmdEndQuery);
+  VK_DIAG_CHECK(vkCmdEndRenderPass);
+  VK_DIAG_CHECK(vkCmdSetBlendConstants);
+  VK_DIAG_CHECK(vkCmdSetDepthBias);
+  VK_DIAG_CHECK(vkCmdSetStencilCompareMask);
+#undef VK_DIAG_CHECK
+  __android_log_print(ANDROID_LOG_WARN, tag, "null candidate entries=%zu of 16", null_candidates);
+
+  if (table.vkCreateCommandPool == nullptr || table.vkAllocateCommandBuffers == nullptr ||
+      table.vkDestroyCommandPool == nullptr)
+  {
+    __android_log_print(ANDROID_LOG_ERROR,
+                        tag,
+                        "probe unavailable: command-pool function pointer is NULL "
+                        "(create=%d allocate=%d destroy=%d)",
+                        table.vkCreateCommandPool != nullptr,
+                        table.vkAllocateCommandBuffers != nullptr,
+                        table.vkDestroyCommandPool != nullptr);
+    return;
+  }
+
+  VkCommandPoolCreateInfo pool_info = {};
+  pool_info.sType = VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO;
+  pool_info.queueFamilyIndex = queue_family;
+  VkCommandPool pool = VK_NULL_HANDLE;
+  const VkResult pool_result = table.vkCreateCommandPool(vk_device, &pool_info, nullptr, &pool);
+  if (pool_result != VK_SUCCESS || pool == VK_NULL_HANDLE) {
+    __android_log_print(ANDROID_LOG_ERROR,
+                        tag,
+                        "probe: vkCreateCommandPool failed result=%d pool=%p",
+                        int(pool_result),
+                        static_cast<void *>(pool));
+    return;
+  }
+
+  VkCommandBufferAllocateInfo alloc_info = {};
+  alloc_info.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO;
+  alloc_info.commandPool = pool;
+  alloc_info.level = VK_COMMAND_BUFFER_LEVEL_PRIMARY;
+  alloc_info.commandBufferCount = 1;
+  VkCommandBuffer command_buffer = VK_NULL_HANDLE;
+  const VkResult alloc_result =
+      table.vkAllocateCommandBuffers(vk_device, &alloc_info, &command_buffer);
+  if (alloc_result != VK_SUCCESS || command_buffer == VK_NULL_HANDLE) {
+    __android_log_print(ANDROID_LOG_ERROR,
+                        tag,
+                        "probe: vkAllocateCommandBuffers failed result=%d command_buffer=%p",
+                        int(alloc_result),
+                        static_cast<void *>(command_buffer));
+    table.vkDestroyCommandPool(vk_device, pool, nullptr);
+    return;
+  }
+
+  /* Read both pointer levels through the kernel so a bad pointer cannot crash this diagnostic. */
+  void *dispatch_pointer = nullptr;
+  struct iovec local_dispatch = {&dispatch_pointer, sizeof(dispatch_pointer)};
+  struct iovec remote_command_buffer = {static_cast<void *>(command_buffer),
+                                        sizeof(dispatch_pointer)};
+  const ssize_t handle_read = process_vm_readv(
+      getpid(), &local_dispatch, 1, &remote_command_buffer, 1, 0);
+  if (handle_read != ssize_t(sizeof(dispatch_pointer))) {
+    __android_log_print(ANDROID_LOG_WARN,
+                        tag,
+                        "probe: could not safely read command-buffer first word (bytes=%zd)",
+                        handle_read);
+  }
+  else {
+    __android_log_print(ANDROID_LOG_INFO,
+                        tag,
+                        "probe: VkCommandBuffer=%p dispatch pointer=%p",
+                        static_cast<void *>(command_buffer),
+                        dispatch_pointer);
+    if (dispatch_pointer == nullptr) {
+      __android_log_print(ANDROID_LOG_WARN, tag, "probe: command-buffer dispatch pointer is NULL");
+    }
+    else {
+      void *dispatch_slots[0x160 / sizeof(void *)] = {};
+      struct iovec local_table = {dispatch_slots, sizeof(dispatch_slots)};
+      struct iovec remote_table = {dispatch_pointer, sizeof(dispatch_slots)};
+      const ssize_t table_read =
+          process_vm_readv(getpid(), &local_table, 1, &remote_table, 1, 0);
+      if (table_read != ssize_t(sizeof(dispatch_slots))) {
+        __android_log_print(ANDROID_LOG_WARN,
+                            tag,
+                            "probe: could not safely read dispatch table (bytes=%zd expected=%zu)",
+                            table_read,
+                            sizeof(dispatch_slots));
+      }
+      else {
+        size_t non_null = 0;
+        for (const void *slot : dispatch_slots) {
+          non_null += slot != nullptr;
+        }
+        __android_log_print(ANDROID_LOG_INFO,
+                            tag,
+                            "probe: dispatch table non-null slots in first 0x160 bytes: "
+                            "%zu of %zu (slot 0x70=%p 0xd0=%p 0xe0=%p)",
+                            non_null,
+                            sizeof(dispatch_slots) / sizeof(void *),
+                            dispatch_slots[0x70 / sizeof(void *)],
+                            dispatch_slots[0xd0 / sizeof(void *)],
+                            dispatch_slots[0xe0 / sizeof(void *)]);
+      }
+    }
+  }
+
+  table.vkDestroyCommandPool(vk_device, pool, nullptr);
+}
+#endif /* __ANDROID__ */
+
 void VKDevice::init(GHOST_IContext *ghost_context)
 {
   BLI_assert(!is_initialized());
@@ -194,6 +337,10 @@ void VKDevice::init(GHOST_IContext *ghost_context)
   VK_ALIAS_CORE_KHR(vkCmdBeginRendering);
   VK_ALIAS_CORE_KHR(vkCmdEndRendering);
 #undef VK_ALIAS_CORE_KHR
+
+#if defined(__ANDROID__)
+  vk_log_device_diagnostics(functions, vk_device_, vk_queue_family_);
+#endif
 
   init_physical_device_extensions();
   init_physical_device_properties();
