@@ -27,9 +27,12 @@ namespace blender::gpu {
 
 GLStateManager::GLStateManager()
 {
-  /* Set other states that never change. */
-  glEnable(GL_TEXTURE_CUBE_MAP_SEAMLESS);
-  glEnable(GL_MULTISAMPLE);
+  /* These fixed-function states are desktop OpenGL only. GLES 3.x either enables the
+   * corresponding behavior unconditionally or does not expose these capabilities. */
+  if (epoxy_is_desktop_gl()) {
+    glEnable(GL_TEXTURE_CUBE_MAP_SEAMLESS);
+    glEnable(GL_MULTISAMPLE);
+  }
 
   glDisable(GL_DITHER);
 
@@ -100,28 +103,31 @@ void GLStateManager::set_state(const GPUState &state)
   if (changed.invert_facing != 0) {
     set_facing(state.invert_facing);
   }
-  if (changed.provoking_vert != 0) {
-    set_provoking_vert(GPUProvokingVertex(state.provoking_vert));
-  }
-  if (changed.clip_control != 0) {
-    set_clip_control(state.clip_control);
-  }
+  /* Provoking-vertex selection and clip control are desktop-only APIs. */
+  if (epoxy_is_desktop_gl()) {
+    if (changed.provoking_vert != 0) {
+      set_provoking_vert(GPUProvokingVertex(state.provoking_vert));
+    }
+    if (changed.clip_control != 0) {
+      set_clip_control(state.clip_control);
+    }
 
-  /* TODO: remove. */
-  if (changed.polygon_smooth) {
-    if (state.polygon_smooth) {
-      glEnable(GL_POLYGON_SMOOTH);
+    /* TODO: remove. */
+    if (changed.polygon_smooth) {
+      if (state.polygon_smooth) {
+        glEnable(GL_POLYGON_SMOOTH);
+      }
+      else {
+        glDisable(GL_POLYGON_SMOOTH);
+      }
     }
-    else {
-      glDisable(GL_POLYGON_SMOOTH);
-    }
-  }
-  if (changed.line_smooth) {
-    if (state.line_smooth) {
-      glEnable(GL_LINE_SMOOTH);
-    }
-    else {
-      glDisable(GL_LINE_SMOOTH);
+    if (changed.line_smooth) {
+      if (state.line_smooth) {
+        glEnable(GL_LINE_SMOOTH);
+      }
+      else {
+        glDisable(GL_LINE_SMOOTH);
+      }
     }
   }
 
@@ -132,8 +138,9 @@ void GLStateManager::set_mutable_state(const GPUStateMutable &state)
 {
   GPUStateMutable changed = state ^ current_mutable_;
 
-  /* TODO: remove, should be uniform. */
-  if (float_as_uint(changed.point_size) != 0) {
+  /* Point size is written by the vertex shader in GLES; the desktop enable/legacy API
+   * is not part of the GLES 3.x interface. */
+  if (epoxy_is_desktop_gl() && float_as_uint(changed.point_size) != 0) {
     if (state.point_size > 0.0f) {
       glEnable(GL_PROGRAM_POINT_SIZE);
     }
@@ -292,6 +299,9 @@ void GLStateManager::set_backface_culling(const GPUFaceCullTest test)
 
 void GLStateManager::set_provoking_vert(const GPUProvokingVertex vert)
 {
+  if (!epoxy_is_desktop_gl()) {
+    return;
+  }
   GLenum value = (vert == GPU_VERTEX_FIRST) ? GL_FIRST_VERTEX_CONVENTION :
                                               GL_LAST_VERTEX_CONVENTION;
   glProvokingVertex(value);
@@ -299,6 +309,9 @@ void GLStateManager::set_provoking_vert(const GPUProvokingVertex vert)
 
 void GLStateManager::set_clip_control(const bool enable)
 {
+  if (!epoxy_is_desktop_gl()) {
+    return;
+  }
   if (enable) {
     /* Match Vulkan and Metal by default. */
     glClipControl(GL_LOWER_LEFT, GL_ZERO_TO_ONE);
