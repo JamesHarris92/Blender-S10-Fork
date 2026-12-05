@@ -156,3 +156,15 @@ GPU source findings:
 - `gl_shader.cc` is the shader compilation/generation path and requires further targeted inspection around the actual version preamble and extension generation before changing it. No speculative shader rewrite has been made.
 
 No source changes were made during this inspection. No build has been started and no APK exists. The next task is to settle the launch/packaging architecture against the exact Dec 1 source before writing a workflow, then implement the confirmed GLES API compatibility gaps in small isolated changes.
+
+
+## GLES backend gate and shader preamble inspection (2026-12-05)
+
+Further targeted inspection of clean December 1 source confirms that merely creating an ES 3.2 context will not make Blender's GL backend accept it:
+
+- `source/blender/gpu/opengl/gl_backend.cc` marks every implementation below desktop OpenGL 4.3 unsupported via `epoxy_gl_version() >= 43`. It also unconditionally requires desktop extension names `GL_ARB_shader_draw_parameters`, `GL_ARB_clip_control`, and `GL_ARB_get_texture_sub_image`. A GLES 3.2 implementation needs GLES-aware version and capability checks, and explicit equivalents/fallbacks where available. Do not just bypass the support gate: later code relies on these features.
+- The same backend queries SSBO limits across vertex, fragment, and compute stages and requires at least 12 binding locations. This must be validated against GLES 3.2 limits and the actual S10+ driver.
+- `source/blender/gpu/opengl/gl_shader.cc` hardcodes `#version 430` in all four shader-stage preambles. The vertex preamble enables `GL_ARB_shader_draw_parameters` and maps `gpu_BaseInstance` to `gl_BaseInstanceARB`. GLES needs a separate `#version 320 es` path, precision declarations where required, and a verified shader-draw-parameters extension or a semantically correct draw fallback. Geometry-stage support also needs to be feature-gated; do not assume all existing shader stages/features are available on ES.
+- These checks are initialization blockers before the previously identified state/framebuffer/draw-call issues. Porting should therefore start with a clear GLES capability table and API-specific shader preamble, not a blanket version substitution.
+
+No source edits or build attempts were made in this inspection. Handoff update commit records the exact confirmed blockers; active branch remains isolated from `android`.
