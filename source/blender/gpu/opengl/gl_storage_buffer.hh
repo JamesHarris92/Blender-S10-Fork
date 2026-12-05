@@ -30,7 +30,6 @@ class GLStorageBuf : public StorageBuf {
   /* Read */
   GLuint read_ssbo_id_ = 0;
   GLsync read_fence_ = 0;
-  void *persistent_ptr_ = nullptr;
   size_t alloc_size_in_bytes_ = 0;
 
  public:
