@@ -54,6 +54,20 @@ jobs:
           yes | sdkmanager --licenses
           sdkmanager "platform-tools" "platforms;android-35" "build-tools;35.0.1" "ndk;30.0.16248370"
 
+      - name: Verify Android SDK and NDK installation
+        shell: bash
+        run: |
+          set -euo pipefail
+          : "${ANDROID_HOME:?setup-android did not provide ANDROID_HOME}"
+          NDK_ROOT="$ANDROID_HOME/ndk/30.0.16248370"
+          test -d "$NDK_ROOT"
+          test -f "$NDK_ROOT/build/cmake/android.toolchain.cmake"
+          test -x "$NDK_ROOT/toolchains/llvm/prebuilt/linux-x86_64/bin/clang"
+          echo "ANDROID_NDK_VERSION=30.0.16248370" >> "$GITHUB_ENV"
+          echo "ANDROID_NDK_ROOT=$NDK_ROOT" >> "$GITHUB_ENV"
+          echo "Verified SDK: $ANDROID_HOME"
+          echo "Verified NDK: $NDK_ROOT"
+
       - name: Fetch matching Vulkan headers
         run: |
           mkdir -p ../blender_build_android/lib/vulkan_headers
