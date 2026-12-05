@@ -156,7 +156,7 @@ class GHOST_SystemHeadless : public GHOST_System {
       }
 #endif
 
-#if defined(WITH_OPENGL_BACKEND) && defined(__linux__)
+#if defined(WITH_OPENGL_BACKEND) && defined(__linux__) && !defined(__ANDROID__)
       case GHOST_kDrawingContextTypeOpenGL: {
         GHOST_Context *context;
         for (int minor = 6; minor >= 3; --minor) {

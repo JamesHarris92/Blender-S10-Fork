@@ -111,7 +111,12 @@ jobs:
             -DHOST_CXX_COMPILER="$ANDROID_HOST_CXX" \
             -DBLENDER_ANDROID_CONFIG=lite \
             -DBLENDER_ANDROID_GLES=ON \
+            -DWITH_VULKAN_BACKEND=OFF \
+            -DWITH_GHOST_ANDROID=OFF \
+            -DWITH_GHOST_SDL=ON \
+            -DWITH_OPENGL_BACKEND=ON \
             -DCMAKE_BUILD_TYPE=Release
+          grep -E '^(WITH_VULKAN_BACKEND|WITH_GHOST_ANDROID|WITH_GHOST_SDL|WITH_OPENGL_BACKEND):BOOL=' "$BUILD/CMakeCache.txt"
 
       - name: Compile and assemble GLES APK
         run: |

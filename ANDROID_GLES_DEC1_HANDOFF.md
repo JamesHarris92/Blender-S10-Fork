@@ -317,3 +317,14 @@ Root cause: `GHOST_SystemHeadless.hh` selected its Linux EGL offscreen-context b
 Fix committed: restrict the Linux-only headless EGL branch to non-Android with `&& !defined(__ANDROID__)`. This leaves normal Linux EGL builds unchanged and prevents Android from creating an unsupported Linux-headless EGL reference. Android's actual SDL window/offscreen context implementation remains the selected GLES context path.
 
 No APK was produced in run #5. The next build should verify this platform-guard correction and continue to APK packaging. The original `android` Vulkan branch remains untouched.
+
+
+## Dec 5 CI run #6 — headless EGL reference and Vulkan still enabled
+
+Run: https://github.com/JamesHarris92/Blender-S10-Fork/actions/runs/47517164495 (commit `70a1ea18e1ebdf229b49cc5e6b2d161703d7c1c2`).
+
+Run #6 confirms the NDK r30 selection and atomic_ref compatibility fix. The Android target compiled to 4,731/7,726 actions before failing in `GHOST_ISystem.cc` while including `GHOST_SystemHeadless.hh`: `GHOST_ContextEGL` was unknown. The previous correction excluded Android from the EGL include but did not exclude Android from the corresponding OpenGL offscreen-context switch case. Applied the same `!defined(__ANDROID__)` guard to that case; Android GLES uses SDL contexts, not the Linux headless EGL context.
+
+The compile command also unexpectedly contained `-DWITH_VULKAN_BACKEND`, despite the GLES platform file setting the normal CMake variable OFF. Root cause is CMake option/cache precedence: later root options can re-enable cached defaults. The GLES platform block now force-sets the four relevant options in the cache: Vulkan OFF, Android NativeActivity OFF, SDL ON, OpenGL ON. The CI configure command also passes those explicit `-D` values and prints the resulting cache entries so the configuration is auditable before the long compile begins.
+
+Next run must confirm cache output exactly shows `WITH_VULKAN_BACKEND:BOOL=OFF`, `WITH_GHOST_ANDROID:BOOL=OFF`, `WITH_GHOST_SDL:BOOL=ON`, and `WITH_OPENGL_BACKEND:BOOL=ON`. The compile command must no longer contain `-DWITH_VULKAN_BACKEND`. No APK was produced in run #6.
