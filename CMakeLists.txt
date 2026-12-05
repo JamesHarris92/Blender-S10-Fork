@@ -1018,7 +1018,11 @@ mark_as_advanced(WITH_TRACY)
 
 
 # OpenGL
-if(NOT (APPLE OR ANDROID))
+if(ANDROID)
+  # Android uses OpenGL ES through the SDL GHOST backend. Keep this experimental and opt-in.
+  option(WITH_OPENGL_BACKEND "Enable experimental OpenGL ES support as graphics backend on Android" OFF)
+  mark_as_advanced(WITH_OPENGL_BACKEND)
+elseif(NOT APPLE)
   option(WITH_OPENGL_BACKEND "Enable OpenGL support as graphics backend" ON)
   mark_as_advanced(WITH_OPENGL_BACKEND)
 else()
