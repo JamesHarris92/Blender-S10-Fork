@@ -276,3 +276,16 @@ Corrected together:
 - `.github/workflows/android-gles-test.yml`: installs the same exact package ID with `--channel=3`.
 
 Do not downgrade to NDK r28 or older. The Android arm64 prebuilt dependency bundle requires NDK r30; this is a package-path correction, not a toolchain downgrade.
+
+
+## Dec 5 CI result — first native host-tools compile error
+
+Third CI run: https://github.com/JamesHarris92/Blender-S10-Fork/actions/runs/47506948518 (run `47506948518`, commit `2768e8dd78505671464f72861ee8bcca4dc93c1d`). Android SDK/NDK setup, pinned packages, LFS + both prebuilt dependency submodules, and the GLES configuration/dependency verification all passed. Native host code generator compilation began and stopped at 104/345 objects in `source/blender/blenlib/intern/kdtree.cc:134`:
+
+`error: use 'template' keyword to treat 'allocate_array' as a dependent template name`
+
+Corrected the call from `this->allocator->allocate_array<Node>(batch_size)` to `this->allocator->template allocate_array<Node>(batch_size)`.
+
+Fix commit: `b470e2288849c30072b198a1192ce888e304162d`.
+
+The next CI run will verify this compile fix and continue building host tools. Android target configuration and APK assembly have not yet run. Do not call this an APK build or a device-tested result.
