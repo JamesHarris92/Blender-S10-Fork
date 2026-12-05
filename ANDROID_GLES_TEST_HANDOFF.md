@@ -153,3 +153,11 @@ Updated: 2026-12-05 UTC
 - This first fallback deliberately rejects non-2D GLES texture readback (3D, arrays, cube maps) with an assertion and early return rather than pretending that a single `glReadPixels` call can read layered data. Those types need a layer-aware fallback. This is an explicit first-pass limitation, not full GLES readback coverage.
 - Khronos ES 3.2 specifies framebuffer texture attachment and `ReadPixels` for GLES, which are the APIs used here. <https://registry.khronos.org/OpenGL/specs/es/3.2/es_spec_3.2.pdf>
 - Not compiled or device-tested yet; the next step is a real GLES build to catch API/include/signature mismatches before broadening coverage.
+
+
+## Conservative GLES batch draw fallback (2026-12-05)
+- Updated `GLBatch::draw()` in `source/blender/gpu/opengl/gl_batch.cc` to use GLES 3.2 core `glDrawArraysInstanced` / `glDrawElementsInstancedBaseVertex` rather than desktop base-instance entry points when running GLES.
+- This first pass only permits `i_first == 0`. Nonzero base-instance draws fail explicitly with an assertion and return, because GLES base-instance affects instanced attribute fetch and shader-visible instance indexing must be preserved; dropping it would render incorrect data. The `GL_EXT_base_instance` extension may enable the attribute-fetch part, but it does not by itself solve Blender's `gpu_BaseInstance` shader macro.
+- Updated `multi_draw_indirect()` so GLES uses the core single-command indirect entry point when `count == 1`; multiple commands fail explicitly until `GL_EXT_multi_draw_indirect` support or a correct CPU fallback is implemented. Desktop behavior is unchanged.
+- Khronos ES 3.2 documents the instanced/base-vertex commands and the single-command indirect draw entry points. This change avoids unconditional calls to desktop-only base-instance and multi-draw APIs on GLES. https://registry.khronos.org/OpenGL/specs/es/3.2/es_spec_3.2.pdf
+- This is a conservative bring-up path, not complete draw feature parity. It has not yet been compiled or run on the S10+.
