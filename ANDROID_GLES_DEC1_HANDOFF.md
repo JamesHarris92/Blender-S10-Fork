@@ -121,3 +121,19 @@ Important review note:
 - The original `android` branch and its Dec 1 source files remain unchanged. All work is isolated to `android-gles-dec1`.
 - The GLES path is not yet complete. OpenGL backend detection/capability gating, GLES shader preambles, desktop-only draw calls, and framebuffer/state compatibility still need porting and review.
 - The existing Gradle SDLActivity APK route and its dependencies still need to be wired into a reproducible build workflow. Do not use the Vulkan NativeActivity package script for this flavor.
+
+
+## GLES default selection (2026-12-05)
+
+User correctly pointed out that leaving the experimental GLES flavor OFF by default would cause a normal Android configure on this work branch to select the Vulkan/NativeActivity route instead. Since this branch is specifically the S10+ GLES port, both options are now ON by default here:
+
+- Root `WITH_OPENGL_BACKEND`: default ON for Android on this branch.
+- `BLENDER_ANDROID_GLES`: default ON in `platform_android.cmake`.
+
+The clean `android` branch is unaffected and remains the original December 1 Vulkan baseline. This default change is isolated to `android-gles-dec1`.
+
+Commits:
+- `4a96f2cdff9d1878afda36a399e64afb83a974d6`
+- `e9044fc7b1c419ec5a5b7bbbd74a3e577a3ec00e`
+
+This makes the CMake configuration select GLES by default on the port branch; it does NOT yet prove the final APK packaging/build workflow is selecting the SDLActivity/Gradle route. That still needs to be completed before a test APK is safe to hand over.
