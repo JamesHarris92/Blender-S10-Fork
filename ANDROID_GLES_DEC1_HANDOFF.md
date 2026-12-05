@@ -1,0 +1,88 @@
+# Android GLES — December 1 clean-port handoff
+
+Updated: 2026-12-05
+
+## Current branch and source baseline
+
+- Repository: https://github.com/JamesHarris92/Blender-S10-Fork
+- Active work branch: `android-gles-dec1`
+- Created directly from the fork's clean `android` branch.
+- `android` is verified against the Wide Support December 1 source tag `v5.3.0-android.20261130` from https://github.com/simfeo/blender.
+- This branch is deliberately clean: no commits from the previous 68-commit `android-gles-first-test` experiment have been copied over.
+- Historical `android-gles-first-test` remains archived for reference only.
+- Do not develop on `android-gles-first-test` or `android-vulkan-diagnostic`.
+
+## Goal
+
+Investigate whether Blender can run through OpenGL ES on the Samsung Galaxy S10+ (SM-G975U / beyond2qltesq, Adreno 640, Android 12/API 31), as a separate backend-porting effort. User explicitly authorized restarting the GLES project on the December 1 source base.
+
+This is not a driver toggle. The December 1 Wide Support Android release is Vulkan-focused; GLES requires a real port of Blender's OpenGL backend and Android context/build route.
+
+## User constraints and workflow
+
+- User is Android-only, has no PC, and cannot build/test locally.
+- User expects us to do the technical work and only ask for a phone test when there is a valid APK.
+- Keep user updates short and avoid large tool dumps (they can crash the Android app).
+- Be precise about what is source-reviewed versus compiled versus device-tested.
+- Maintain this handoff after meaningful changes.
+- Never claim a build or test succeeded unless verified.
+
+## Prior GLES experiment — historical reference only
+
+The old branch `android-gles-first-test` was 68 commits ahead of `android`, 0 behind. It contained many exploratory changes and no successful APK. Its handoff is:
+https://github.com/JamesHarris92/Blender-S10-Fork/blob/android-gles-first-test/ANDROID_GLES_TEST_HANDOFF.md
+
+Some individual ideas may be useful, but do not transplant the branch wholesale. Reviewed examples:
+
+1. `725978f918` — guarded desktop-only GL state operations in `gl_state.cc` using `epoxy_is_desktop_gl()`.
+2. `e2241eb8b3` — guarded desktop stereo/default framebuffer selectors in `gl_context.cc`; mapped GLES logical front/back wrappers to `GL_BACK`. This alias needs careful validation.
+3. `9b180cacf9` — replaced two `glDrawBuffer` calls with `glDrawBuffers(1, ...)`.
+4. `bcadd9b` — replaced persistent-mapped SSBO readback with map-after-fence readback. This is a broad behavioral change and must be reviewed against GLES 3.2 guarantees and all call sites before reuse.
+5. Old branch also changed SDL context creation to request ES 3.2/3.1/3.0 on Android. This needs to be integrated with the correct Android SDLActivity packaging route, not a custom NativeActivity package.
+
+## Confirmed GLES blockers from prior source investigation
+
+These were identified in the old handoff, not yet revalidated against all current Dec 1 files:
+
+- Shader preambles are desktop GLSL 4.30-oriented. A GLES path needs `#version 320 es`, ES precision declarations, and API-appropriate extension/builtin handling.
+- Vertex shader setup depends on `GL_ARB_shader_draw_parameters` and `gl_BaseInstanceARB`. GLES needs a verified `GL_EXT_shader_draw_parameters` equivalent or a correct draw/batching fallback. Do not silently replace base instance with zero.
+- Desktop-only extension names and shader built-ins must be filtered per API. Keep desktop shader generation unchanged.
+- `gl_batch.cc` uses desktop base-instance draw entry points for normal draws; indirect and multi-draw-indirect paths also need API/extension-aware wrappers or correct fallbacks.
+- Geometry/compute shader support and extension behavior need to be checked on actual GLES 3.2.
+- Default framebuffer semantics, read/draw buffer selectors, state calls, SSBO readback, and sync behavior require review.
+- First target should be launch/Workbench smoke testing, not full EEVEE or broad rendering feature parity.
+
+## Build-system findings
+
+- The clean `android` source has `build_files/android/build_apk.sh` and its own Android APK packaging script. It configures the Android target with Vulkan and the Android dependency prefix.
+- The prior GLES handoff says the SDLActivity path was a separate root CMake + `release/android` Gradle staging route, while the checked-in Android APK script was NativeActivity/Vulkan-oriented. This must be rechecked before changing build files.
+- The old experimental branch had no reliable build workflow that produced an installable/tested GLES APK.
+- GitHub source access does not itself compile Blender. Do not invent a runner or claim source commits are test builds.
+- Preserve the SDL Java activity, Gradle manifest, native libraries, ABI, signing, and app packaging as one coherent path.
+
+## Work completed on this clean branch
+
+- Created `android-gles-dec1` directly from `android`.
+- Re-read the clean baseline Android build script and Android platform CMake setup.
+- Re-read old GLES handoff and inspected diffs for the state, framebuffer, and SSBO compatibility changes listed above.
+- No GLES code has yet been ported onto this branch.
+- No build has been started.
+- No APK exists.
+- No phone test has been performed.
+
+## Next steps
+
+1. Revalidate every claimed GLES blocker against the clean December 1 source files.
+2. Trace how the December 1 source selects the GHOST backend, SDL context, Android Activity/Gradle packaging, and CMake options. Determine whether the existing app route can support an ES context without replacing its packaging.
+3. Establish an explicit GLES capability/extension matrix for GLES 3.2 and the required Adreno/Turnip-independent features.
+4. Port in small, isolated layers: context selection and backend detection; shader language generation; draw calls/base-instance handling; framebuffer/state compatibility; then storage/readback only where required.
+5. Preserve desktop GL and Vulkan behavior by making GLES branches explicit and opt-in.
+6. Before any APK is offered, verify the exact Android Activity classes in DEX, manifest/activity consistency, ABI, expected SDL/native libraries, and APK signature.
+7. Only ask the user to install after static APK checks pass.
+
+## Key links
+
+- Clean baseline: https://github.com/JamesHarris92/Blender-S10-Fork/tree/android
+- Active GLES branch: https://github.com/JamesHarris92/Blender-S10-Fork/tree/android-gles-dec1
+- December 1 release notes: https://blenderandroid.github.io/updates/2026-12-01-main-v5-3-0-android-20261130/
+- Historical GLES branch: https://github.com/JamesHarris92/Blender-S10-Fork/tree/android-gles-first-test
