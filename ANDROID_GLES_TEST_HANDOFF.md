@@ -191,3 +191,10 @@ Updated: 2026-12-05 UTC
 - Early GLES CI runs 47497394280 / 47497428559 / 47497431918 all stopped at SDK setup, before CMake or source compilation. Root cause: workflow used `set -euo pipefail` with `yes | sdkmanager --licenses`; sdkmanager accepted all licenses and exited, causing `yes` to receive SIGPIPE and the pipeline to return 141. Workflow now tolerates this expected early pipe close (`|| true`); next manual run will validate the SDK/NDK install step.
 - Vulkan diagnostic run 47494070546 remains in progress at the actual SDL/Turnip compile step; not yet a confirmed APK.
 - Base-instance audit: `GPU_UNIFORM_BASE_INSTANCE` maps to shader name `gpu_BaseInstance`, and Blender's interface machinery can locate it, but current draw code does not automatically populate this uniform. GLES `GL_EXT_base_instance` draw entry points alone do not provide the shader builtin. The conservative `i_first != 0` rejection therefore remains intentional until both shader-visible instance index and instanced attribute offsets can be preserved. Do not replace it with a draw-only extension call that silently changes shader results.
+
+
+## First GLES Gradle CI attempt started (2026-12-05)
+- Fixed the SDK license acceptance pipeline issue described above. The three earlier runs failed before build setup because `yes` received SIGPIPE after `sdkmanager` successfully accepted all licenses.
+- Started a clean first GLES build workflow run: **47498839309**. It is currently installing host build tools after checkout; no compile result yet. Run URL: https://github.com/JamesHarris92/Blender-S10-Fork/actions/runs/47498839309
+- The workflow's push trigger is restricted to the one-shot `.github/gles-first-test-trigger` file; future code/handoff commits will not queue duplicate multi-hour builds. Manual dispatch remains available.
+- A prior trigger attempt (47498806617) was cancelled when a second trigger-file commit arrived during the concurrency window. The current run has been left alone and should not be cancelled.
