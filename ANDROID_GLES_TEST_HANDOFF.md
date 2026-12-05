@@ -198,3 +198,9 @@ Updated: 2026-12-05 UTC
 - Started a clean first GLES build workflow run: **47498839309**. It is currently installing host build tools after checkout; no compile result yet. Run URL: https://github.com/JamesHarris92/Blender-S10-Fork/actions/runs/47498839309
 - The workflow's push trigger is restricted to the one-shot `.github/gles-first-test-trigger` file; future code/handoff commits will not queue duplicate multi-hour builds. Manual dispatch remains available.
 - A prior trigger attempt (47498806617) was cancelled when a second trigger-file commit arrived during the concurrency window. The current run has been left alone and should not be cancelled.
+
+
+## Shader extension follow-up and active build (2026-12-05)
+- Fragment GLES preamble now enables `GL_EXT_shader_framebuffer_fetch` only when `GLContext::framebuffer_fetch_support` reports the extension. This mirrors the existing desktop preamble's conditional behavior. A follow-up corrected the emitted newline escape; current source has a normal GLSL line break.
+- The one-shot GLES CI trigger produced run **47498879100**, currently fetching Blender LFS files and Android/Linux prebuilt libraries. Earlier run 47498839309 was cancelled by the subsequent trigger-file push; current run 47498879100 is the one to monitor. Do not push the trigger file again.
+- No GLES configure/compile result yet. The Vulkan diagnostic run 47494070546 was still in the build step at the last status check.
