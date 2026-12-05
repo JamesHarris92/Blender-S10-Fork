@@ -19,8 +19,8 @@ Updated: 2026-12-05 UTC
 - Writable fork: `JamesHarris92/Blender-S10-Fork`
 - Working branch: `android-gles-first-test`
 - Base commit: `ee5957e36dc9330f84fa0b8569748f98b05233d9`
-- Latest branch commit (including handoff): `ca7aa86076a3dbcc8da12b9d679fc31f0adb5142`
-- Source commit message: `Android: add opt-in SDL OpenGL ES context path`
+- Latest source-code commit: `9b180cacf99ba010ca801138b2035b1935a44f9b` (`GPU: use glDrawBuffers for GLES compatibility`).
+- Latest branch commit including this handoff update: `a7d564c8c1f1fd88f698949ff904f948bcd67137`.
 
 ## Changes committed
 1. Root `CMakeLists.txt`
