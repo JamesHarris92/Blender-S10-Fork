@@ -15,9 +15,8 @@ case "$CONFIG" in lite|full) ;; *) echo "usage: $0 [lite|full]" >&2; exit 1;; es
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
-# Drop any leaked Android Studio SDK/NDK paths so env.sh picks the Homebrew ones
-# (Studio's SDK lacks our build-tools/NDK version).
-unset ANDROID_HOME ANDROID_NDK_ROOT ANDROID_NDK_HOME
+# Preserve SDK/NDK paths supplied by CI or the caller; env.sh fills in defaults only
+# when they are genuinely absent.
 # shellcheck source=/dev/null
 source "$SCRIPT_DIR/env.sh"
 cd "$REPO_ROOT"
@@ -96,9 +95,9 @@ if [ "$GLES" = "1" ]; then
     APK="$BUILD/gradle/app/build/outputs/apk/debug/app-debug.apk"
   fi
   [ -s "$APK" ] || { echo "[build_apk] Gradle did not produce an APK" >&2; exit 1; }
-  mkdir -p "$BUILD_BASE/artifacts"
-  cp "$APK" "$BUILD_BASE/artifacts/blender-gles-$CONFIG.apk"
-  echo "[build_apk] GLES APK: $BUILD_BASE/artifacts/blender-gles-$CONFIG.apk"
+  mkdir -p "$REPO_ROOT/artifacts"
+  cp "$APK" "$REPO_ROOT/artifacts/blender-gles-$CONFIG.apk"
+  echo "[build_apk] GLES APK: $REPO_ROOT/artifacts/blender-gles-$CONFIG.apk"
 else
   echo "=== [$CONFIG] package APK ==="
   BLENDER_ANDROID_CONFIG="$CONFIG" BUILD="$BUILD" bash "$SCRIPT_DIR/apk/package.sh"
