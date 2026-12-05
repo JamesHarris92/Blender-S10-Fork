@@ -1,11 +1,6 @@
 name: Android GLES first test
 
 on:
-  push:
-    branches:
-      - android-gles-first-test
-    paths:
-      - ".github/gles-first-test-trigger"
   workflow_dispatch:
 
 concurrency:
