@@ -522,7 +522,11 @@ void GLTexture::read(int mip, eGPUDataFormat type, void *data)
     const int area[4] = {0, 0, extent.x, extent.y};
     const GPUFrameBufferBits plane = GPU_texture_has_depth_format(this) ? GPU_DEPTH_BIT :
                                                                            GPU_COLOR_BIT;
-    framebuffer_get(mip)->read(
+    GLFrameBuffer *read_framebuffer = static_cast<GLFrameBuffer *>(framebuffer_get(mip));
+    /* attachment_set() marks the FBO dirty; bind it once to apply the new mip attachment before
+     * GLFrameBuffer::read() binds it for reading. */
+    read_framebuffer->bind(false);
+    read_framebuffer->read(
         plane, type, area, GPU_texture_component_len(format_), 0, data);
     return;
   }
