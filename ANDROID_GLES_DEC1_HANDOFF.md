@@ -137,3 +137,22 @@ Commits:
 - `e9044fc7b1c419ec5a5b7bbbd74a3e577a3ec00e`
 
 This makes the CMake configuration select GLES by default on the port branch; it does NOT yet prove the final APK packaging/build workflow is selecting the SDLActivity/Gradle route. That still needs to be completed before a test APK is safe to hand over.
+
+
+## Packaging and GPU source inspection (2026-12-05, continued)
+
+Reviewed the actual December 1 branch files directly:
+
+- `build_files/android/apk/package.sh` explicitly assembles the NativeActivity APK itself (comment: no Gradle). It stages `libblender.so`, C++ runtime, Python, Blender scripts/datafiles/assets, optional Turnip support, and the runtime ZIP. It does not compile or package SDLActivity.
+- `build_files/android/apk/app/src/main/AndroidManifest.xml` declares `org.blender.blender.BlenderActivity` as a NativeActivity and sets `android.app.lib_name=blender`. It advertises Vulkan as optional, but the runtime remains Vulkan-oriented.
+- The repository also contains a separate legacy `release/android` Gradle project with SDL 3.4.2 Java classes, including `org.libsdl.app.SDLActivity`. Its presence alone does not prove it is a compatible packaging route for the current December 1 BlenderActivity/native startup code.
+- Therefore, the previous assumption that the existing Gradle SDLActivity project can simply be selected for this GLES port is not established. The new GLES packaging path must be traced end-to-end: CMake target/backend selection, native entry point, Java Activity, JNI/native library loading, runtime asset extraction, and final manifest.
+
+GPU source findings:
+
+- Clean December 1 `source/blender/gpu/opengl/gl_batch.cc` directly calls desktop base-instance functions in normal indexed and non-indexed draws: `glDrawElementsInstancedBaseVertexBaseInstance` and `glDrawArraysInstancedBaseInstance`. Its indirect and multi-draw paths also call the corresponding desktop APIs. These are confirmed GLES blockers unless capability-checked equivalents/fallbacks are implemented.
+- Clean December 1 `source/blender/gpu/opengl/gl_context.cc` constructs default framebuffer wrappers using `GL_FRONT_LEFT` and `GL_BACK_LEFT` when the native default framebuffer ID is zero, and creates stereo wrappers using desktop buffer selectors. GLES needs a reviewed default-framebuffer mapping; blindly reusing desktop selectors is unsafe.
+- Clean December 1 `source/blender/gpu/opengl/gl_state.cc` unconditionally enables desktop-only or non-portable state such as `GL_TEXTURE_CUBE_MAP_SEAMLESS`, `GL_MULTISAMPLE`, `GL_PRIMITIVE_RESTART_FIXED_INDEX`, `GL_POLYGON_SMOOTH`, `GL_LINE_SMOOTH`, and `GL_PROGRAM_POINT_SIZE`. Each use needs a GLES support check or a correct GLES equivalent/no-op.
+- `gl_shader.cc` is the shader compilation/generation path and requires further targeted inspection around the actual version preamble and extension generation before changing it. No speculative shader rewrite has been made.
+
+No source changes were made during this inspection. No build has been started and no APK exists. The next task is to settle the launch/packaging architecture against the exact Dec 1 source before writing a workflow, then implement the confirmed GLES API compatibility gaps in small isolated changes.
