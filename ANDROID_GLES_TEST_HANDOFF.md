@@ -108,3 +108,9 @@ Updated: 2026-12-05 UTC
   - `glCopyNamedBufferSubData` and `glGetNamedBufferSubData` are already behind desktop DSA checks, but their non-DSA fallback also needs review: `glGetBufferSubData` is still desktop-only.
   - `glMemoryBarrier`, sync objects, and `glMapBufferRange` are available in GLES 3.x, but persistent mapping flags/semantics are a separate capability.
 - This audit did not change implementation code. The earlier source-level compatibility edits and this audit remain uncompiled and untested.
+
+
+### Texture audit correction
+- `glCopyImageSubData` is part of OpenGL ES 3.2 core, so it should **not** be treated as a desktop-only blocker for the requested ES 3.2 context. The earlier bullet listing it among possible blockers is superseded by this correction.
+- `glTextureView` is not an ES 3.2 core function; GLES implementations expose texture views through `GL_OES_texture_view` / `glTextureViewOES` (or vendor-equivalent extension). The current unconditional unsuffixed call needs an extension-aware path or a fallback that avoids texture views.
+- Khronos' ES 3.2 specification confirms `CopyImageSubData` is part of the core ES API; the ES extension registry lists `GL_OES_texture_view`. The target phone's actual extension string still needs runtime confirmation.
