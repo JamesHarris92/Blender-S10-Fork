@@ -445,3 +445,12 @@ Additional source facts:
 - This commit should trigger a fresh CI run on android-gles-dec1. Do not claim symbols were captured until the run artifact is inspected.
 - Next step after CI: use the exact matching debug file (verify Build ID against 7c6be217600d6389bd84dc2dffa4c66a3e932573 if symbolizing the current crash) with NDK llvm-addr2line/symbolizer for offsets 0x356b078, 0x37260e0, 0x3536bd0, 0x23f72b4, and 0x23fd75c.
 - Do not make a speculative window-count workaround before identifying the failing frames. Once symbolized, inspect the exact startup call chain and implement both the root fix and null-safe SDL window failure handling as appropriate.
+
+
+### Follow-up: diagnostic workflow validation
+
+- The first workflow-edit commit produced run 17 (47575309712), which failed before creating a job because the workflow YAML contained an accidentally literal `\\n` sequence in the artifact upload path.
+- Fixed the malformed path, added a separate debug-symbol artifact upload, and corrected the `.debug_info` section match.
+- Current diagnostic workflow commit: `36e8b6e6aaeb1f91f130cf882b9994d51b36b5e9`.
+- Run 19: `47575361334` is now accepted and has started a real build job. It is currently at checkout; build and symbol capture are not yet verified.
+- No application source changes have been made in response to this crash. The immediate goal is to obtain exact symbols for the existing crash before applying a targeted code fix.
