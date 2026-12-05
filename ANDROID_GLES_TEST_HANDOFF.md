@@ -19,8 +19,8 @@ Updated: 2026-12-05 UTC
 - Writable fork: `JamesHarris92/Blender-S10-Fork`
 - Working branch: `android-gles-first-test`
 - Base commit: `ee5957e36dc9330f84fa0b8569748f98b05233d9`
-- Latest source-code commit: `9b180cacf99ba010ca801138b2035b1935a44f9b` (`GPU: use glDrawBuffers for GLES compatibility`).
-- Latest branch commit including this handoff update: `a44f5b0fbf6ea28b43768f03e48f94245a8c6d48`.
+- Latest source-code changes now also include the GLES-compatible SSBO readback implementation (`bcadd9b...`), removal of obsolete persistent-map cleanup (`9d6fc80...`), and removal of the now-unused `persistent_ptr_` member (see latest commit below).
+- Latest branch commit is the header cleanup recorded immediately before this handoff update; see Git history for exact SHA.
 
 ## Changes committed
 1. Root `CMakeLists.txt`
@@ -122,4 +122,10 @@ Updated: 2026-12-05 UTC
 - Replaced the non-DSA synchronous `glGetBufferSubData` path with `glMapBufferRange(..., GL_MAP_READ_BIT)`, copy, and unmap. GLES 3.x supports buffer mapping; `glGetBufferSubData` is desktop-only.
 - Changed the post-copy barrier to `GL_BUFFER_UPDATE_BARRIER_BIT`, matching the subsequent buffer-map/read operation rather than relying on client-mapped persistent storage.
 - This is an initial compatibility implementation, not yet compiled. It trades persistent-map efficiency for a portable readback path and keeps the async fence behavior.
-- Follow-up required: check every caller's expectation for `async_flush_to_host()`, ensure failed map results are handled in release builds, and compile/test on CI. The persistent pointer member is currently left in place but no longer assigned by this path; it can be removed after confirming no other use.
+- Follow-up required: check every caller's expectation for `async_flush_to_host()`, ensure failed map results are handled in release builds, and compile/test on CI. The obsolete `persistent_ptr_` member has now been removed from `gl_storage_buffer.hh`; a repository-wide source check found no remaining use in the implementation file.
+
+
+## Follow-up cleanup (2026-12-05)
+- Removed the unused `persistent_ptr_` member from `source/blender/gpu/opengl/gl_storage_buffer.hh`. The previous implementation change had already removed all persistent-mapping allocation and destructor cleanup; this completes the cleanup and avoids leaving a misleading dead member.
+- The latest `gl_texture.cc` inspection confirms the two desktop-only texture hazards remain at `glTextureView` (texture-view initialization) and `glGetTextureSubImage` (both texture readback branches). `glCopyImageSubData` remains GLES 3.2 core and is not a blocker.
+- The Vulkan diagnostic workflow run #12 is currently in progress on commit `ee0bef22da0df5f46758f87ac5657a8418ebe449`; its artifact-upload fix has not yet been verified.
