@@ -454,3 +454,16 @@ Additional source facts:
 - Current diagnostic workflow commit: `36e8b6e6aaeb1f91f130cf882b9994d51b36b5e9`.
 - Run 19: `47575361334` is now accepted and has started a real build job. It is currently at checkout; build and symbol capture are not yet verified.
 - No application source changes have been made in response to this crash. The immediate goal is to obtain exact symbols for the existing crash before applying a targeted code fix.
+
+
+## SDL window failure guard and first-stage diagnostics (2026-12-05)
+
+A targeted source fix has now been committed in GHOST_WindowSDL.cc (commit `48fc8435f078bf78b85d782a9ea53d1169a5a1d2`):
+
+- If SDL_CreateWindow returns null, the constructor now logs SDL_GetError() on Android and returns immediately. It no longer passes a null SDL_Window pointer into OpenGL context creation or calls window-title APIs on it.
+- If an Android GLES context attempt fails, the exact ES version and SDL_GetError() are logged before trying the next fallback version.
+- Desktop behavior is unchanged by the added diagnostics; the null-window early return is only a safety guard and applies consistently to the constructor.
+
+This is a defensive fix for a confirmed unsafe code path, not yet a confirmed root-cause fix. If the actual window creation fails because of SDL's one-window restriction, this prevents the secondary null dereference and exposes the original SDL error in logcat. If window creation succeeds but GLES context creation fails, the new logs expose the failing context version/error.
+
+The source commit triggers another CI run. No device retest is requested until a new APK is built and the current failure is better understood.
