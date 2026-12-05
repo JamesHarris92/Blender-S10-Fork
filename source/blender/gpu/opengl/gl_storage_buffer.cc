@@ -188,18 +188,12 @@ void GLStorageBuf::async_flush_to_host()
 
   if (read_ssbo_id_ == 0) {
     glGenBuffers(1, &read_ssbo_id_);
-    glBindBuffer(GL_SHADER_STORAGE_BUFFER, read_ssbo_id_);
-    glBufferStorage(GL_SHADER_STORAGE_BUFFER,
-                    alloc_size_in_bytes_,
-                    nullptr,
-                    GL_MAP_PERSISTENT_BIT | GL_MAP_READ_BIT);
-    persistent_ptr_ = glMapBufferRange(GL_SHADER_STORAGE_BUFFER,
-                                       0,
-                                       alloc_size_in_bytes_,
-                                       GL_MAP_PERSISTENT_BIT | GL_MAP_READ_BIT);
-    BLI_assert(persistent_ptr_);
-    debug::object_label(GL_SHADER_STORAGE_BUFFER, read_ssbo_id_, name_);
-    glBindBuffer(GL_SHADER_STORAGE_BUFFER, 0);
+    glBindBuffer(GL_COPY_WRITE_BUFFER, read_ssbo_id_);
+    /* GLES 3.2 does not guarantee persistent buffer storage/mapping. Keep the
+     * readback buffer mappable after the GPU copy instead of requiring GL_ARB_buffer_storage. */
+    glBufferData(GL_COPY_WRITE_BUFFER, alloc_size_in_bytes_, nullptr, GL_STREAM_READ);
+    debug::object_label(GL_COPY_WRITE_BUFFER, read_ssbo_id_, name_);
+    glBindBuffer(GL_COPY_WRITE_BUFFER, 0);
   }
 
   if (GLContext::direct_state_access_support) {
@@ -213,7 +207,8 @@ void GLStorageBuf::async_flush_to_host()
     glBindBuffer(GL_COPY_WRITE_BUFFER, 0);
   }
 
-  glMemoryBarrier(GL_CLIENT_MAPPED_BUFFER_BARRIER_BIT);
+  /* Ensure the buffer update is visible before the fence completes. */
+  glMemoryBarrier(GL_BUFFER_UPDATE_BARRIER_BIT);
 
   if (read_fence_) {
     glDeleteSync(read_fence_);
@@ -233,8 +228,15 @@ void GLStorageBuf::read(void *data)
       glGetNamedBufferSubData(ssbo_id_, 0, size_in_bytes_, data);
     }
     else {
+      /* glGetBufferSubData is not part of GLES. Map the buffer for a synchronous read. */
       glBindBuffer(GL_COPY_READ_BUFFER, ssbo_id_);
-      glGetBufferSubData(GL_COPY_READ_BUFFER, 0, size_in_bytes_, data);
+      void *mapped = glMapBufferRange(
+          GL_COPY_READ_BUFFER, 0, size_in_bytes_, GL_MAP_READ_BIT);
+      BLI_assert(mapped);
+      if (mapped) {
+        memcpy(data, mapped, size_in_bytes_);
+        glUnmapBuffer(GL_COPY_READ_BUFFER);
+      }
       glBindBuffer(GL_COPY_READ_BUFFER, 0);
     }
     return;
@@ -246,8 +248,16 @@ void GLStorageBuf::read(void *data)
   glDeleteSync(read_fence_);
   read_fence_ = nullptr;
 
-  BLI_assert(persistent_ptr_);
-  memcpy(data, persistent_ptr_, size_in_bytes_);
+  /* Map only after the GPU copy has completed; this works on GLES 3.x without
+   * persistent-mapping extensions. */
+  glBindBuffer(GL_COPY_READ_BUFFER, read_ssbo_id_);
+  void *mapped = glMapBufferRange(GL_COPY_READ_BUFFER, 0, size_in_bytes_, GL_MAP_READ_BIT);
+  BLI_assert(mapped);
+  if (mapped) {
+    memcpy(data, mapped, size_in_bytes_);
+    glUnmapBuffer(GL_COPY_READ_BUFFER);
+  }
+  glBindBuffer(GL_COPY_READ_BUFFER, 0);
 }
 
 void GLStorageBuf::sync_as_indirect_buffer()
