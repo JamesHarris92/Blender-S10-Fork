@@ -348,11 +348,23 @@ echo "[apk] bundled $(ls "$JNI" | wc -l | tr -d ' ') native libraries ($(du -sh 
 ( cd "$PAYLOAD" && zip -qr -X "$ASSETS/blender_runtime.zip" . )
 echo "[apk] runtime payload: $(du -sh "$ASSETS/blender_runtime.zip" | cut -f1)"
 
-echo "[apk] compiling BlenderActivity"
+echo "[apk] compiling BlenderActivity and SDL3 Java support"
 mkdir -p "$STAGE/javac" "$STAGE/dex"
+# libSDL3.so is a direct dependency of libblender.so in this Android build.
+# SDL3's JNI_OnLoad resolves org/libsdl/app/SDLActivity and registers its
+# native methods there. The custom NativeActivity packaging path originally
+# compiled only BlenderActivity.java, leaving SDL's Java side out of classes.dex
+# and causing ClassNotFoundException before Blender/Vulkan startup.
+SDL_JAVA_DIR="$REPO_ROOT/release/android/app/src/main/java/org/libsdl/app"
+mapfile -d '' SDL_JAVA_SOURCES < <(find "$SDL_JAVA_DIR" -maxdepth 1 -name '*.java' -print0)
+if [ "${#SDL_JAVA_SOURCES[@]}" -eq 0 ]; then
+  echo "[apk] ERROR: SDL Java sources not found: $SDL_JAVA_DIR" >&2
+  exit 1
+fi
 "$JAVA_HOME/bin/javac" -classpath "$ANDROID_JAR" -source 17 -target 17 \
   -d "$STAGE/javac" \
-  "$SCRIPT_DIR/app/src/main/java/org/blender/blender/BlenderActivity.java"
+  "$SCRIPT_DIR/app/src/main/java/org/blender/blender/BlenderActivity.java" \
+  "${SDL_JAVA_SOURCES[@]}"
 "$BT/d8" --min-api "$ANDROID_API" --output "$STAGE/dex" \
   $(find "$STAGE/javac" -name '*.class')
 
