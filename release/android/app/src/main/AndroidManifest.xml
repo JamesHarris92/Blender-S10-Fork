@@ -4,11 +4,11 @@
           android:versionName="1.0"
           android:installLocation="auto">
 
-    <!-- Vulkan requirement, setting at level 0 to maximize possible compatibility. -->
+    <!-- Vulkan is optional so the same Gradle shell can launch the GLES test build. -->
     <uses-feature
             android:name="android.hardware.vulkan.level"
             android:version="0"
-            android:required="true"/>
+            android:required="false"/>
 
     <!-- Touchscreen support. -->
     <uses-feature
