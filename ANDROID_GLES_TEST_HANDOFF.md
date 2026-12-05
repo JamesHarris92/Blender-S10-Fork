@@ -235,3 +235,9 @@ Updated: 2026-12-05 UTC
 - Fix commit: `8ca6322b3c7043023b8ba638fd825ed834016918`.
 - Next action: launch a fresh GLES workflow against this branch head. If host tools pass this point, continue through configure and Android build; record the next distinct failure rather than assuming the port is validated.
 - The first Vulkan diagnostic build **47494070546** completed successfully on commit `ee0bef22da0df5f46758f87ac5657a8418ebe449`; uploaded artifact `blender-lite-turnip-vkdiag`, artifact ID `15924421416`, size 315,444,177 bytes. Build success confirms APK packaging/upload, not device runtime behavior.
+
+
+## Retry after host-tools template fix (2026-12-05)
+- Triggered a fresh GLES run after commit `8ca6322b3c7043023b8ba638fd825ed834016918` fixed the dependent-template syntax error. Run **47500568072**, source commit `ef5fe1b3c6257f86e01aa29935bd1a2396103779`, URL: https://github.com/JamesHarris92/Blender-S10-Fork/actions/runs/47500568072
+- Latest status at handoff update: `in_progress`. Await its result before making further GLES source changes.
+- Vulkan run 47494070546 produced a downloadable APK artifact. Extracted `blender-lite-turnip.apk` from artifact ZIP to `blender-lite-turnip-vkdiag.apk` (304 MB). It is a valid Android package according to the host `file` utility. This confirms packaging only; it has not been installed or run on the user's S10+.
