@@ -185,3 +185,9 @@ Updated: 2026-12-05 UTC
 
 ## Texture readback attachment synchronization correction (2026-12-05)
 - Follow-up review found that `FrameBuffer::attachment_set()` only marks the FBO dirty; it does not immediately apply the attachment. The GLES readback path now calls `GLFrameBuffer::bind(false)` before `read()` so the requested mip attachment is committed before `glReadPixels` runs. This also refreshes the framebuffer's viewport/scissor state and avoids reading from a stale attachment.
+
+
+## Follow-up investigation (2026-12-05)
+- Early GLES CI runs 47497394280 / 47497428559 / 47497431918 all stopped at SDK setup, before CMake or source compilation. Root cause: workflow used `set -euo pipefail` with `yes | sdkmanager --licenses`; sdkmanager accepted all licenses and exited, causing `yes` to receive SIGPIPE and the pipeline to return 141. Workflow now tolerates this expected early pipe close (`|| true`); next manual run will validate the SDK/NDK install step.
+- Vulkan diagnostic run 47494070546 remains in progress at the actual SDL/Turnip compile step; not yet a confirmed APK.
+- Base-instance audit: `GPU_UNIFORM_BASE_INSTANCE` maps to shader name `gpu_BaseInstance`, and Blender's interface machinery can locate it, but current draw code does not automatically populate this uniform. GLES `GL_EXT_base_instance` draw entry points alone do not provide the shader builtin. The conservative `i_first != 0` rejection therefore remains intentional until both shader-visible instance index and instanced attribute offsets can be preserved. Do not replace it with a draw-only extension call that silently changes shader results.
