@@ -245,3 +245,22 @@ First build run has been successfully queued by GitHub:
 - At handoff update time: queued; no build result or APK yet.
 
 This is the first actual CI build attempt. A queued run only confirms the workflow was accepted; it does not mean compilation or APK assembly has succeeded. The first result will expose real configure/compile/packaging blockers. The original December 1 `android` Vulkan branch remains unchanged.
+
+
+
+## First CI attempt failed before Blender build; SDK setup corrected (2026-12-05)
+
+The first automated run did start, but failed during the Android SDK setup step before dependency fetching, CMake configuration, compilation, or APK packaging.
+
+- Run: [47506332196](https://github.com/JamesHarris92/Blender-S10-Fork/actions/runs/47506332196)
+- Job: `145631334067`
+- Failed step: `Configure Android SDK and NDK`
+- Exact cause in log: `sdkmanager tools` followed by `Warning: Failed to find package 'tools'`; the setup action exited with code 1.
+- No Blender source was compiled and no APK was produced. This result says nothing about GLES source compatibility.
+
+Google has retired the standalone Android SDK `tools` package. The setup action's older v3 default still requested it. Corrected the workflow by explicitly setting the setup action's package list to `platform-tools`; command-line tools and `sdkmanager` are already installed by the action, and the workflow separately installs the pinned build-tools/platform/NDK packages in the next step.
+
+- Fix commit: `1ee7dd2bdbe7ecb3a4636dca5acf0be765eed87d`
+- Workflow file: `.github/workflows/android-gles-test.yml`
+- The change should trigger a fresh run on `android-gles-dec1`. Check the new run and continue from its first failure/success. Do not treat this SDK setup fix as a successful build.
+- Original December 1 `android` branch remains untouched.
