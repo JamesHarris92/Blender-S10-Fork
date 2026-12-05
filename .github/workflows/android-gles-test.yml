@@ -1,0 +1,141 @@
+name: Android GLES first test APK
+
+on:
+  push:
+    branches:
+      - android-gles-dec1
+    paths:
+      - ".github/workflows/android-gles-test.yml"
+      - "build_files/android/**"
+      - "build_files/cmake/platform/platform_android.cmake"
+      - "build_files/cmake/platform/platform_android_gradle.cmake"
+      - "build_files/cmake/platform/platform_android_stage.cmake"
+      - "intern/ghost/**"
+      - "source/blender/gpu/opengl/**"
+      - "source/blender/gpu/CMakeLists.txt"
+      - "source/blender/gpu/**"
+      - "source/blender/blenlib/**"
+      - "source/creator/**"
+      - "CMakeLists.txt"
+      - "intern/**"
+      - "release/android/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-gles-first-test
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build GLES APK (lite)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 360
+    env:
+      ANDROID_HOST_CC: clang-18
+      ANDROID_HOST_CXX: clang++-18
+      BLENDER_ANDROID_CONFIG: lite
+      BLENDER_ANDROID_GLES: "ON"
+      CMAKE_BUILD_PARALLEL_LEVEL: "2"
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+        with:
+          lfs: false
+          submodules: false
+          fetch-depth: 1
+
+      - name: Install build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential clang-18 cmake ninja-build patchelf zip unzip git-lfs openjdk-17-jdk python3 python3-pip
+
+      - name: Configure Android SDK and NDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: 'platform-tools'
+
+      - name: Install pinned Android packages
+        run: |
+          yes | sdkmanager --licenses >/dev/null
+          sdkmanager --channel=3 "platform-tools" "build-tools;35.0.1" "platforms;android-35" "ndk;30.0.14904198"
+
+      - name: Fetch Blender LFS data and prebuilt dependencies
+        run: |
+          git config lfs.url https://projects.blender.org/blender/blender.git/info/lfs
+          git config --local credential.https://projects.blender.org.helper '!f() { echo username=; echo password=; }; f'
+          git lfs install --local
+          git lfs pull
+          git -c submodule.lib/linux_x64.update=checkout submodule update --init lib/linux_x64
+          git submodule update --init lib/android_arm64
+
+      - name: Verify Android GLES configuration and dependencies
+        run: |
+          test -d lib/android_arm64
+          test -d lib/linux_x64
+          test -f release/datafiles/startup.blend
+          test "$(stat -c %s release/datafiles/startup.blend)" -gt 1024
+          grep -q 'find_package_wrapper(Epoxy REQUIRED)' build_files/cmake/platform/platform_android.cmake
+          grep -q 'find_package_wrapper(SDL3 REQUIRED)' build_files/cmake/platform/platform_android.cmake
+
+      - name: Build native host code generators
+        run: |
+          source build_files/android/env.sh
+          HOST="../blender_build_android/build_host_tools_lite"
+          cmake -S . -B "$HOST" -G Ninja \
+            -C build_files/android/android_features_lite.cmake \
+            -DWITH_CROSSCOMPILED_TOOLS=OFF \
+            -DCMAKE_C_COMPILER="$ANDROID_HOST_CC" \
+            -DCMAKE_CXX_COMPILER="$ANDROID_HOST_CXX" \
+            -DWITH_HEADLESS=ON -DWITH_X11_XINPUT=OFF -DWITH_AUDASPACE=OFF \
+            -DCMAKE_BUILD_RPATH="$GITHUB_WORKSPACE/lib/linux_x64/tbb/lib"
+          ninja -C "$HOST" -j2 makesdna makesrna datatoc msgfmt shader_tool
+
+      - name: Configure Android GLES build
+        run: |
+          # setup-android exports its own NDK (27.3); explicitly select the
+          # r30 package required by Blender's prebuilt Android dependencies.
+          export ANDROID_NDK_VERSION=30.0.14904198
+          export ANDROID_NDK_ROOT="$ANDROID_HOME/ndk/$ANDROID_NDK_VERSION"
+          source build_files/android/env.sh
+          test "$ANDROID_NDK_ROOT" = "$ANDROID_HOME/ndk/30.0.14904198"
+          "$ANDROID_NDK_ROOT/toolchains/llvm/prebuilt/linux-x86_64/bin/clang++" --version
+          BUILD="../blender_build_android/build_android_lite"
+          cmake -S . -B "$BUILD" -G Ninja \
+            -DCMAKE_TOOLCHAIN_FILE="$ANDROID_TOOLCHAIN_FILE" \
+            -DANDROID_ABI="$ANDROID_ABI" \
+            -DANDROID_PLATFORM="android-$ANDROID_API" \
+            -DHOST_C_COMPILER="$ANDROID_HOST_CC" \
+            -DHOST_CXX_COMPILER="$ANDROID_HOST_CXX" \
+            -DBLENDER_ANDROID_CONFIG=lite \
+            -DBLENDER_ANDROID_GLES=ON \
+            -DCMAKE_BUILD_TYPE=Release
+
+      - name: Compile and assemble GLES APK
+        run: |
+          export ANDROID_NDK_VERSION=30.0.14904198
+          export ANDROID_NDK_ROOT="$ANDROID_HOME/ndk/$ANDROID_NDK_VERSION"
+          source build_files/android/env.sh
+          test "$ANDROID_NDK_ROOT" = "$ANDROID_HOME/ndk/30.0.14904198"
+          ninja -C ../blender_build_android/build_android_lite -j2 gradle_assemble
+          APK="../blender_build_android/build_android_lite/gradle/app/build/outputs/apk/release/app-release.apk"
+          test -s "$APK"
+          mkdir -p artifacts
+          cp "$APK" artifacts/blender-5.3.0-android-gles-test.apk
+
+      - name: Verify APK package contents
+        run: |
+          APK="artifacts/blender-5.3.0-android-gles-test.apk"
+          "$ANDROID_HOME/build-tools/35.0.1/aapt" dump badging "$APK" | head -20
+          unzip -l "$APK" | grep -E 'classes.dex|lib/arm64-v8a/(libblender|libSDL3|libc\+\+_shared).*\.so'
+          unzip -p "$APK" AndroidManifest.xml >/dev/null
+
+      - name: Upload test APK
+        if: always() && hashFiles('artifacts/*.apk') != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: blender-android-gles-first-test
+          path: artifacts/*.apk
+          retention-days: 14
