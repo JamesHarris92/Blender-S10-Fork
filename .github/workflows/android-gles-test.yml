@@ -14,6 +14,7 @@ on:
       - "source/blender/gpu/opengl/**"
       - "source/blender/gpu/CMakeLists.txt"
       - "source/blender/gpu/**"
+      - "source/blender/blenlib/**"
       - "source/creator/**"
       - "CMakeLists.txt"
       - "intern/**"
