@@ -662,7 +662,9 @@ bool GLContext::unused_fb_slot_workaround = false;
 
 void GLBackend::capabilities_init()
 {
-  BLI_assert(epoxy_gl_version() >= 33);
+  const bool is_desktop_gl = epoxy_is_desktop_gl();
+  const int gl_version = epoxy_gl_version();
+  BLI_assert((is_desktop_gl && gl_version >= 33) || (!is_desktop_gl && gl_version >= 32));
   /* Common Capabilities. */
   glGetIntegerv(GL_MAX_TEXTURE_SIZE, &GCaps.max_texture_size);
   glGetIntegerv(GL_MAX_ARRAY_TEXTURE_LAYERS, &GCaps.max_texture_layers);
@@ -672,7 +674,14 @@ void GLBackend::capabilities_init()
   glGetIntegerv(GL_MAX_ELEMENTS_INDICES, &GCaps.max_batch_indices);
   glGetIntegerv(GL_MAX_ELEMENTS_VERTICES, &GCaps.max_batch_vertices);
   glGetIntegerv(GL_MAX_VERTEX_ATTRIBS, &GCaps.max_vertex_attribs);
-  glGetIntegerv(GL_MAX_VARYING_FLOATS, &GCaps.max_varying_floats);
+  if (is_desktop_gl) {
+    glGetIntegerv(GL_MAX_VARYING_FLOATS, &GCaps.max_varying_floats);
+  }
+  else {
+    GLint max_varying_vectors = 0;
+    glGetIntegerv(GL_MAX_VARYING_VECTORS, &max_varying_vectors);
+    GCaps.max_varying_floats = max_varying_vectors * 4;
+  }
   glGetIntegerv(GL_MAX_IMAGE_UNITS, &GCaps.max_images);
 
   glGetIntegerv(GL_NUM_EXTENSIONS, &GCaps.extensions_len);
@@ -680,12 +689,12 @@ void GLBackend::capabilities_init()
 
   GCaps.mem_stats_support = epoxy_has_gl_extension("GL_NVX_gpu_memory_info") ||
                             epoxy_has_gl_extension("GL_ATI_meminfo");
-  GCaps.geometry_shader_support = true;
+  GCaps.geometry_shader_support = is_desktop_gl || gl_version >= 32;
   GCaps.hdr_viewport_support = false;
-  GCaps.multi_viewport_support = true;
+  GCaps.multi_viewport_support = is_desktop_gl;
   GCaps.vertex_pipeline_stores_and_atomics_support = true;
 
-  GCaps.srgb_write_view_support = true;
+  GCaps.srgb_write_view_support = is_desktop_gl;
 
   glGetIntegeri_v(GL_MAX_COMPUTE_WORK_GROUP_COUNT, 0, &GCaps.max_work_group_count[0]);
   glGetIntegeri_v(GL_MAX_COMPUTE_WORK_GROUP_COUNT, 1, &GCaps.max_work_group_count[1]);
@@ -704,7 +713,8 @@ void GLBackend::capabilities_init()
   glGetIntegerv(GL_SHADER_STORAGE_BUFFER_OFFSET_ALIGNMENT, &ssbo_alignment);
   GCaps.storage_buffer_alignment = size_t(ssbo_alignment);
 
-  GCaps.stencil_export_support = epoxy_has_gl_extension("GL_ARB_shader_stencil_export");
+  GCaps.stencil_export_support = is_desktop_gl &&
+                                  epoxy_has_gl_extension("GL_ARB_shader_stencil_export");
 
   /* GL specific capabilities. */
   glGetIntegerv(GL_MAX_3D_TEXTURE_SIZE, &GCaps.max_texture_3d_size);
@@ -735,9 +745,11 @@ void GLBackend::capabilities_init()
       "GL_AMD_shader_explicit_vertex_parameter");
   GLContext::multi_bind_support = GLContext::multi_bind_image_support = epoxy_has_gl_extension(
       "GL_ARB_multi_bind");
-  GLContext::stencil_texturing_support = epoxy_gl_version() >= 43;
-  GLContext::derivative_control_support = epoxy_gl_version() >= 45 ||
-                                          epoxy_has_gl_extension("GL_ARB_derivative_control");
+  GLContext::stencil_texturing_support = is_desktop_gl && gl_version >= 43;
+  GLContext::derivative_control_support = is_desktop_gl ?
+                                              (gl_version >= 45 ||
+                                               epoxy_has_gl_extension("GL_ARB_derivative_control")) :
+                                              epoxy_has_gl_extension("GL_OES_derivative_control");
   GLContext::texture_filter_anisotropic_support = epoxy_has_gl_extension(
       "GL_EXT_texture_filter_anisotropic");
 
