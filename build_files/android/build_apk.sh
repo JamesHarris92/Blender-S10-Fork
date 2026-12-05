@@ -15,11 +15,35 @@ case "$CONFIG" in lite|full) ;; *) echo "usage: $0 [lite|full]" >&2; exit 1;; es
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
-# Drop any leaked Android Studio SDK/NDK paths so env.sh picks the Homebrew ones
-# (Studio's SDK lacks our build-tools/NDK version).
-unset ANDROID_HOME ANDROID_NDK_ROOT ANDROID_NDK_HOME
+# Preserve the SDK/NDK selected by the caller (GitHub Actions, Android Studio,
+# or a local SDK manager). env.sh derives the NDK paths from ANDROID_HOME.
 # shellcheck source=/dev/null
 source "$SCRIPT_DIR/env.sh"
+
+# Fail before the expensive host build if the Android toolchain is incomplete.
+for _tool in cmake ninja; do
+  command -v "$_tool" >/dev/null 2>&1 || {
+    echo "[build_apk] ERROR: required tool not found: $_tool" >&2
+    exit 1
+  }
+done
+[ -d "$ANDROID_NDK_ROOT" ] || {
+  echo "[build_apk] ERROR: NDK directory does not exist: $ANDROID_NDK_ROOT" >&2
+  exit 1
+}
+[ -f "$ANDROID_TOOLCHAIN_FILE" ] || {
+  echo "[build_apk] ERROR: NDK CMake toolchain file not found: $ANDROID_TOOLCHAIN_FILE" >&2
+  exit 1
+}
+[ -x "$ANDROID_LLVM_BIN/clang" ] || {
+  echo "[build_apk] ERROR: NDK clang not found: $ANDROID_LLVM_BIN/clang" >&2
+  exit 1
+}
+echo "[build_apk] Verified SDK: $ANDROID_HOME"
+echo "[build_apk] Verified NDK: $ANDROID_NDK_ROOT"
+echo "[build_apk] Verified toolchain: $ANDROID_TOOLCHAIN_FILE"
+unset _tool
+
 cd "$REPO_ROOT"
 
 # Canonical path: CMake records a resolved one, and comparing an unresolved
