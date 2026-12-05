@@ -51,7 +51,7 @@ jobs:
       - name: Install Android SDK and NDK
         run: |
           yes | sdkmanager --licenses
-          sdkmanager "platform-tools" "platforms;android-35" "build-tools;35.0.1" "ndk;30.0.14904198-beta1"
+          sdkmanager "platform-tools" "platforms;android-35" "build-tools;35.0.1" "ndk;30.0.16248370"
 
       - name: Fetch matching Vulkan headers
         run: |
