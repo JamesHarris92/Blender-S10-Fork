@@ -73,3 +73,22 @@ Updated: 2026-12-05 UTC
 4. Verify the exact SDL3 version bundled/used by this source and confirm the ES profile attribute constants against its headers.
 5. Provision a Linux build runner with the official host/Android dependency trees, NDK r30 beta1, SDK/build tools, CMake 3.26+, Ninja, and Java. Do not use the NativeActivity package script as a substitute for the SDL Gradle route.
 6. Recover the exact SDL Gradle configure invocation, configure with `-DWITH_OPENGL_BACKEND=ON`, build/package the APK, inspect it, then test on the S10+ and record the first runtime logs.
+
+
+## Additional GLES draw/shader audit (2026-12-05)
+- Confirmed the standard batch path in `source/blender/gpu/opengl/gl_batch.cc` calls `glDrawElementsInstancedBaseVertexBaseInstance` for indexed batches and `glDrawArraysInstancedBaseInstance` for non-indexed batches, without an API/extension branch.
+- The same file uses `glDrawElementsIndirect` / `glDrawArraysIndirect` and `glMultiDrawElementsIndirect` / `glMultiDrawArraysIndirect` for indirect paths. These need independent GLES capability checks/fallbacks; do not assume every ES 3.2 driver exposes multi-draw-indirect.
+- `gl_batch.hh` already contains `vao_base_instance_` and `base_instance_` fields commented as a fallback for missing ARB base-instance support, but the current `GLBatch::draw()` implementation does not use them. This may be a useful existing design hook, but its intended semantics must be recovered before reuse.
+- GLES-specific base-instance support is exposed by `GL_EXT_base_instance` on implementations that provide it (EXT-suffixed entry points). A fallback must preserve both instanced-attribute indexing and shader-visible `gpu_InstanceIndex`; simply dropping the base-instance argument is incorrect when `i_first` is nonzero.
+- The current desktop shader preamble enables `GL_ARB_shader_draw_parameters` unconditionally and maps `gpu_BaseInstance` to `gl_BaseInstanceARB`. GLES cannot inherit this desktop preamble. The GLES path needs a deliberate strategy: use a supported ES extension if present, otherwise provide a per-draw uniform/attribute-offset fallback for ordinary draws and explicitly gate paths whose per-draw metadata cannot be emulated safely.
+- Shader compatibility source is at `source/blender/gpu/shaders/compat/gpu_shader_compat_glsl.glsl` (not directly under `shaders/`). It is a broad shared GLSL compatibility header, not an ES translator by itself. Its current runtime-generated extension reference only defines desktop GL 4.3 and Vulkan 4.5 branches.
+- The four stage preambles in `gl_shader.cc` each hardcode `#version 430`. An ES branch should be generated separately with `#version 320 es`, ES precision defaults, and only extensions verified on the active context. Keep the existing desktop preambles unchanged.
+- Khronos documentation confirms base-instance affects instanced attribute fetch independently of `gl_InstanceID`; the shader's explicit instance-index mapping must be preserved. References: Khronos OpenGL ES extension registry and OpenGL base-instance semantics.
+- No code was changed in this audit. This is a source investigation only; no compilation or runtime verification has occurred.
+
+## Immediate implementation sequence
+1. Add explicit GLContext capability flags for GLES base-instance, draw-parameter shader support, and multi-draw-indirect only after confirming the pinned Epoxy headers expose the needed extension names/functions.
+2. Implement ordinary draw fallbacks first, preserving base-vertex and base-instance semantics; use the existing VAO fallback fields only if their required rebinding/offset behavior is verified.
+3. Gate or emulate indirect/multi-draw paths separately; do not silently route multi-draw through a single-draw API if shader draw IDs or command-specific base instance are used.
+4. Add a separate GLES shader preamble path and compile representative built-in shaders before attempting broad Blender shader coverage.
+5. Keep first target as Workbench/launch smoke test; EEVEE and complete shader feature parity are out of scope for the first APK.
