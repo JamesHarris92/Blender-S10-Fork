@@ -211,3 +211,10 @@ Commits:
 Review note: the state and framebuffer changes were compared line-by-line against the previous experimental branch before being ported; only the GLES-specific hunks were carried over. The original December 1 `android` branch remains unchanged.
 
 Still open: full indirect/multi-draw and base-instance handling, audit of every desktop-only API/extension, texture view/readback coverage beyond the initial fallback, and shader-source validation. No build or device test has been run yet.
+
+
+## GLES indirect draw guard (2026-12-05)
+
+- `gl_batch.cc` now has an explicit GLES branch for multi-draw-indirect. A single indirect command is routed through the GLES single-draw indirect entry point; counts greater than one are rejected with an explicit assertion/early return until a verified GLES multi-draw extension or CPU fallback is implemented. Desktop multi-draw remains unchanged.
+- Commit: `136a94ba897081d35a94ef4d1ebaac3ec244b7a5`.
+- This is a correctness guard, not complete feature parity. GLES indirect command base-instance semantics still need validation/adapter work.
