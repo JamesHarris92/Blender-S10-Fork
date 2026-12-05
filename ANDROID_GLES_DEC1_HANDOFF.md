@@ -370,3 +370,47 @@ Validation boundary:
 - The APK has NOT yet been installed or run on the Samsung Galaxy S10+.
 - Runtime GLES context creation, Blender startup, and actual rendering remain untested. This is the first device test build, not a claim of working Blender yet.
 - Next step: user installs the APK on the S10+ and reports whether it installs, launches, reaches UI/Workbench, and whether it crashes. If it fails, capture Android crash/logcat details and iterate from the exact runtime failure.
+
+
+## First S10+ runtime crash — bugreport analysis (2026-12-05)
+
+User installed and launched the first successful GLES APK on the Galaxy S10+ and supplied a full Android bugreport ZIP:
+`bugreport-beyond2qltesq-SP1A.210812.016-2026-12-05-14-01-55.zip`.
+
+### Confirmed device evidence
+
+- Device fingerprint: `samsung/beyond2qltesq/beyond2q:12/SP1A.210812.016/G975USQU9IXE3:user/release-keys`.
+- Two fresh native tombstones were captured during the test: `FS/data/tombstones/tombstone_19` and `tombstone_20`.
+- Both are `SIGSEGV`, `SEGV_MAPERR`, fault address `0x0`: a null-pointer dereference.
+- Both crashes occur on thread `SDLThread` inside `libblender.so`, with the same Build ID `7c6be217600d6389bd84dc2dffa4c66a3e932573`.
+- Both backtraces have the exact same native offsets:
+  - `#00 pc 0x356b078 libblender.so`
+  - `#01 pc 0x37260e0 libblender.so`
+  - `#02 pc 0x3536bd0 libblender.so`
+  - `#03 pc 0x23f72b4 libblender.so`
+  - `#04 pc 0x23fd75c SDL_main+488`
+- The first crash occurred about 11 seconds after process start; the immediate relaunch reproduced the same crash about 2 seconds after process start. This is repeatable, not a one-off.
+- APK static packaging checks had already confirmed the SDLActivity Java classes and native SDL library are present. This is now a runtime native-code failure, not the earlier missing-SDLActivity packaging issue.
+
+### Strong lead: SDL Android single-window restriction
+
+Inspection of the tombstone's captured memory found SDL diagnostic text indicating:
+`Invalid window` and `Android only supports one window`.
+
+The exact SDL message is also present in the APK's `libSDL3.so` string table. This makes a failed second SDL window creation the leading hypothesis. It is not yet proven which Blender startup path requests the extra window.
+
+Relevant source reviewed on `android-gles-dec1`:
+
+- `intern/ghost/intern/GHOST_WindowSDL.cc`: constructor calls `SDL_CreateWindow(...)`. If that returns null, it still immediately calls `setDrawingContextType(type)` without first rejecting the null `sdl_win_`. That can pass an invalid window into context creation and plausibly produce the observed null dereference.
+- `intern/ghost/intern/GHOST_SystemSDL.cc`: `createWindow()` constructs `GHOST_WindowSDL` and only checks `window->getValid()` after the constructor has already attempted context creation. It does not preflight/guard SDL's single-window restriction.
+- SDL3's own library strings include `Android only supports one window`.
+
+### Next investigation / fix plan
+
+1. Symbolize the repeated native offsets against matching unstripped build symbols or produce a symbol-enabled diagnostic build. The APK's `libblender.so` is stripped, so local `addr2line` cannot resolve the internal frames.
+2. Trace all startup calls that can request a GHOST/SDL window, especially any secondary startup/splash/temporary window, and determine why SDL believes a window already exists.
+3. Add robust null handling immediately after `SDL_CreateWindow`: if creation fails, capture/report `SDL_GetError()`, do not call `setDrawingContextType`, do not call window APIs on the null handle, and return an invalid GHOST window cleanly. This prevents the current null dereference but alone may not make Blender usable if startup truly requires multiple windows.
+4. Implement or select a single-window Android startup strategy if the trace confirms Blender requests a second window. Preserve normal desktop behavior.
+5. Build a diagnostic APK and verify the new failure mode before attempting broader GLES rendering work.
+
+No source fix has been committed for this crash yet. The current test APK is confirmed to crash on the user's device. The clean `android` Vulkan branch remains untouched.
