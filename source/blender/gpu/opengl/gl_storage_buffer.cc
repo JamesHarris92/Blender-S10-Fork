@@ -37,17 +37,6 @@ GLStorageBuf::~GLStorageBuf()
     glDeleteSync(read_fence_);
   }
 
-  if (persistent_ptr_) {
-    if (GLContext::direct_state_access_support) {
-      glUnmapNamedBuffer(read_ssbo_id_);
-    }
-    else {
-      glBindBuffer(GL_SHADER_STORAGE_BUFFER, read_ssbo_id_);
-      glUnmapBuffer(GL_SHADER_STORAGE_BUFFER);
-      glBindBuffer(GL_SHADER_STORAGE_BUFFER, 0);
-    }
-  }
-
   if (read_ssbo_id_) {
     GLContext::buffer_free(read_ssbo_id_);
   }
