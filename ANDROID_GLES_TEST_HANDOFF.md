@@ -129,3 +129,11 @@ Updated: 2026-12-05 UTC
 - Removed the unused `persistent_ptr_` member from `source/blender/gpu/opengl/gl_storage_buffer.hh`. The previous implementation change had already removed all persistent-mapping allocation and destructor cleanup; this completes the cleanup and avoids leaving a misleading dead member.
 - The latest `gl_texture.cc` inspection confirms the two desktop-only texture hazards remain at `glTextureView` (texture-view initialization) and `glGetTextureSubImage` (both texture readback branches). `glCopyImageSubData` remains GLES 3.2 core and is not a blocker.
 - The Vulkan diagnostic workflow run #12 is currently in progress on commit `ee0bef22da0df5f46758f87ac5657a8418ebe449`; its artifact-upload fix has not yet been verified.
+
+
+## Verified GLES extension distinction (2026-12-05)
+- Confirmed from the Khronos/OpenGL ES extension header that `GL_EXT_base_instance` exposes the three EXT-suffixed draw entry points: `glDrawArraysInstancedBaseInstanceEXT`, `glDrawElementsInstancedBaseInstanceEXT`, and `glDrawElementsInstancedBaseVertexBaseInstanceEXT`.
+- Important correction to the shader plan: `GL_EXT_base_instance` documents draw-command functionality; it does not itself add shader built-ins such as `gl_BaseInstanceEXT`. Do not assume that enabling this extension makes Blender's `gpu_BaseInstance` shader macro valid. The shader-visible base-instance value needs a separate supported extension or a real uniform/VAO fallback.
+- Khronos' desktop `GL_ARB_shader_draw_parameters` defines `gl_BaseInstanceARB`, `gl_BaseVertexARB`, and `gl_DrawIDARB`, but it is a desktop extension and cannot be emitted unconditionally in an ES 3.2 preamble.
+- Texture readback investigation: `GLFrameBuffer::read()` already uses `glReadPixels`, and `GLTexture::framebuffer_get(mip)` can create/cache a framebuffer attachment for a texture mip. This gives us a plausible GLES readback fallback for ordinary 2D textures. Layered/3D/cube cases require explicit layer attachment handling and should not be treated as solved by the simple 2D route.
+- The direct `glGetTextureSubImage` call occurs in both texture-view and normal readback branches. A fallback should preserve view mip/layer offsets, format/type conversion, and the existing readback dimensions.
