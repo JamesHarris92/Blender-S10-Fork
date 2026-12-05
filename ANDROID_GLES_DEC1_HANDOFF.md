@@ -328,3 +328,16 @@ Run #6 confirms the NDK r30 selection and atomic_ref compatibility fix. The Andr
 The compile command also unexpectedly contained `-DWITH_VULKAN_BACKEND`, despite the GLES platform file setting the normal CMake variable OFF. Root cause is CMake option/cache precedence: later root options can re-enable cached defaults. The GLES platform block now force-sets the four relevant options in the cache: Vulkan OFF, Android NativeActivity OFF, SDL ON, OpenGL ON. The CI configure command also passes those explicit `-D` values and prints the resulting cache entries so the configuration is auditable before the long compile begins.
 
 Next run must confirm cache output exactly shows `WITH_VULKAN_BACKEND:BOOL=OFF`, `WITH_GHOST_ANDROID:BOOL=OFF`, `WITH_GHOST_SDL:BOOL=ON`, and `WITH_OPENGL_BACKEND:BOOL=ON`. The compile command must no longer contain `-DWITH_VULKAN_BACKEND`. No APK was produced in run #6.
+
+
+## Dec 5 CI run #15 — build completed, Gradle staging lost NDK path
+
+Run: https://github.com/JamesHarris92/Blender-S10-Fork/actions/runs/47521468293 (commit `88543c59fd61fadba16f6b4ed6af8170e8fcdb79`).
+
+This run is the first to complete all setup, dependency retrieval, host-tool compilation, Android GLES configuration, and the full Android target compilation/install phase. The CMake cache output confirmed the intended backend values: `WITH_VULKAN_BACKEND=OFF`, `WITH_GHOST_ANDROID=OFF`, `WITH_OPENGL_BACKEND=ON`; SDL is enabled in the cache (the workflow grep output showed the other three values; verify SDL in future cache output if needed).
+
+Failure occurred only when Ninja invoked the Gradle staging script. The generated command contained `-DANDROID_NDK_ROOT=` (empty), and `platform_android_stage.cmake` stopped with `Gradle staging: No LLVM toolchain in`. The workflow exported the NDK root in the shell, but the CMake variable `ANDROID_NDK_ROOT` was not populated by the NDK toolchain file. `platform_android_gradle.cmake` forwards the CMake variable into the standalone staging script, so the shell environment alone was insufficient.
+
+Fix committed to the active branch: `51cbd54e9fb98326054722b1b2bc7766f755c0f8`. The Android configure command now explicitly passes `-DANDROID_NDK_ROOT="$ANDROID_NDK_ROOT"` into CMake. This preserves the selected NDK r30 path in the generated build system and lets the staging script locate LLVM tools and `libc++_shared.so`.
+
+No APK was produced in run #15. Next CI run should pass Gradle staging, then attempt Gradle APK assembly. Do not confuse this staging failure with an Android runtime or GLES failure; no device test has happened yet.
