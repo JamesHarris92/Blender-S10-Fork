@@ -141,7 +141,7 @@ jobs:
           mkdir -p artifacts/debug
           find "$BUILD" -type f -name libblender.so -print > artifacts/debug/candidates.txt
           while IFS= read -r LIB; do
-            if "$NDK_LLVM/llvm-readelf" -S "$LIB" 2>/dev/null | grep -q '\\.debug_info'; then
+            if "$NDK_LLVM/llvm-readelf" -S "$LIB" 2>/dev/null | grep -q '\.debug_info'; then
               "$NDK_LLVM/llvm-objcopy" --only-keep-debug "$LIB" artifacts/debug/libblender.so.debug
               echo "Preserved symbols from: $LIB" | tee artifacts/debug/source.txt
               break
