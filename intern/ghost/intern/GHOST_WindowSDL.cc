@@ -93,7 +93,7 @@ GHOST_Context *GHOST_WindowSDL::newDrawingContext(GHOST_TDrawingContextType type
       constexpr int context_profile = SDL_GL_CONTEXT_PROFILE_ES;
       constexpr int context_major = 3;
       constexpr int first_minor = 2;
-      constexpr int last_minor = 0;
+      constexpr int last_minor = 2;
 #else
       constexpr int context_profile = 0; /* Desktop OpenGL. */
       constexpr int context_major = 4;
