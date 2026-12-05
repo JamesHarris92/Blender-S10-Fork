@@ -1,0 +1,89 @@
+name: Android GLES first test
+
+on:
+  push:
+    branches:
+      - android-gles-first-test
+    paths:
+      - ".github/workflows/android-gles-test.yml"
+      - "source/blender/gpu/opengl/**"
+      - "build_files/cmake/platform/platform_android.cmake"
+      - "build_files/android/**"
+      - "release/android/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-gles-apk:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 360
+    env:
+      ANDROID_NDK_VERSION: 30.0.14904198-beta1
+      ANDROID_API: 31
+      ANDROID_TARGET_API: 34
+      BLENDER_ANDROID_GLES: "1"
+      BLENDER_ANDROID_CONFIG: lite
+      ANDROID_HOST_CC: clang-18
+      ANDROID_HOST_CXX: clang++-18
+    steps:
+      - name: Check out Blender source
+        uses: actions/checkout@v4
+        with:
+          lfs: false
+          submodules: false
+          fetch-depth: 1
+
+      - name: Install host build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y git-lfs bison flex patchelf zip unzip ninja-build cmake pkg-config clang-18
+
+      - name: Fetch Blender LFS files and prebuilt libraries
+        run: |
+          git config lfs.url https://projects.blender.org/blender/blender.git/info/lfs
+          git config --local credential.https://projects.blender.org.helper '!f() { echo username=; echo password=; }; f'
+          git lfs install --local
+          git lfs pull
+          git -c submodule.lib/linux_x64.update=checkout submodule update --init lib/linux_x64
+          git submodule update --init lib/android_arm64
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Install Android SDK and NDK
+        uses: android-actions/setup-android@v4
+
+      - name: Install Android platform and NDK
+        shell: bash
+        run: |
+          set -euo pipefail
+          yes | sdkmanager --licenses
+          sdkmanager "platform-tools" "platforms;android-36" "build-tools;36.0.0" "ndk;30.0.14904198-beta1"
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+          test -n "$SDK_ROOT"
+          NDK_ROOT="$SDK_ROOT/ndk/$ANDROID_NDK_VERSION"
+          test -f "$NDK_ROOT/build/cmake/android.toolchain.cmake"
+          echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
+          echo "ANDROID_NDK_ROOT=$NDK_ROOT" >> "$GITHUB_ENV"
+          echo "ANDROID_NDK_HOME=$NDK_ROOT" >> "$GITHUB_ENV"
+          echo "Verified SDK: $SDK_ROOT"
+          echo "Verified NDK: $NDK_ROOT"
+
+      - name: Build SDL/OpenGL ES APK
+        run: |
+          set -euo pipefail
+          build_files/android/build_apk.sh lite
+          test -s artifacts/blender-gles-lite.apk
+
+      - name: Upload GLES test APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: blender-android-gles-lite
+          path: artifacts/blender-gles-lite.apk
+          if-no-files-found: error
+          retention-days: 14
