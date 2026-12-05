@@ -414,3 +414,34 @@ Relevant source reviewed on `android-gles-dec1`:
 5. Build a diagnostic APK and verify the new failure mode before attempting broader GLES rendering work.
 
 No source fix has been committed for this crash yet. The current test APK is confirmed to crash on the user's device. The clean `android` Vulkan branch remains untouched.
+
+
+## Corrected launch chronology and symbol-diagnostic build (2026-12-05)
+
+User clarified the exact test sequence:
+
+1. Fresh install and first launch.
+2. Android shows the app's all-files/storage access settings prompt.
+3. User accepts the permission and returns; Blender has already crashed.
+4. User immediately starts the bugreport.
+5. User returns and manually launches Blender a second time; it crashes again.
+
+Interpretation:
+- Tombstones 19 and 20 are the two current GLES APK launch attempts. They occurred at 14:01:42 (process uptime 11 seconds) and 14:02:01 (process uptime 2 seconds), respectively.
+- Both have identical native backtrace offsets and the same libblender.so Build ID. The crash is repeatable at the same code location.
+- The permission/settings transition is part of the first-launch timeline and could interact with SDL's Android pause/resume lifecycle. However, the second launch after permission had already been granted also crashes, so the permission dialog alone is not an adequate explanation.
+- Tombstones 17 and 18 in the same bugreport are older crashes from 00:52, with a different app install path/UID and the earlier ClassNotFoundException for org.libsdl.app.SDLActivity. They are historical packaging failures, NOT the current GLES APK's crash. Do not conflate them with tombstones 19 and 20.
+
+Additional source facts:
+- BlenderActivity.onCreate() performs runtime extraction and environment setup, calls super.onCreate(savedInstanceState), and then immediately calls requestAllFilesAccessIfNeeded(). The settings activity may therefore interrupt/resume the SDL app while its native startup thread is running.
+- GHOST_WindowSDL calls SDL_CreateWindow(...); when that returns null, it currently still proceeds to setDrawingContextType(type), then calls setTitle(title). That is an unsafe null-window path and needs correction if symbolization confirms it is involved.
+- Tombstone register memory contains SDL text 'Invalid window' and the string fragment 'Android only supports one window'. This strongly points toward an SDL window failure, but does not yet establish whether the root cause is a second window request, lifecycle/surface loss, or a failed first window. Treat it as a lead, not a proven diagnosis.
+
+### Symbolization work committed
+
+- Updated .github/workflows/android-gles-test.yml to compile the Release configuration with debug information (-O3 -DNDEBUG -g) while retaining Release optimization.
+- Added a post-build step to search the build tree for an unstripped libblender.so and extract .debug_info into artifacts/debug/libblender.so.debug, with a candidate list and a notice if no matching debug file is found.
+- Workflow update commit: f1e22c51ed363eb0a8a68bfeb441be81b030f005.
+- This commit should trigger a fresh CI run on android-gles-dec1. Do not claim symbols were captured until the run artifact is inspected.
+- Next step after CI: use the exact matching debug file (verify Build ID against 7c6be217600d6389bd84dc2dffa4c66a3e932573 if symbolizing the current crash) with NDK llvm-addr2line/symbolizer for offsets 0x356b078, 0x37260e0, 0x3536bd0, 0x23f72b4, and 0x23fd75c.
+- Do not make a speculative window-count workaround before identifying the failing frames. Once symbolized, inspect the exact startup call chain and implement both the root fix and null-safe SDL window failure handling as appropriate.
