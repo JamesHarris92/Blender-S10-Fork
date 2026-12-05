@@ -1156,6 +1156,9 @@ static StringRefNull glsl_patch_fragment_get()
       ss << "#version 320 es\n";
       ss << "precision highp float;\n";
       ss << "precision highp int;\n";
+      if (GLContext::framebuffer_fetch_support) {
+        ss << "#extension GL_EXT_shader_framebuffer_fetch : enable\\n";
+      }
       if (GLContext::derivative_control_support) {
         ss << "#extension GL_OES_derivative_control : enable\n";
         ss << "#define GPU_ARB_derivative_control\n";
