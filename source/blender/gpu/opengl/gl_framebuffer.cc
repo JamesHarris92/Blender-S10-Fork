@@ -388,7 +388,7 @@ void GLFrameBuffer::bind(bool enabled_srgb)
     glBindFramebuffer(GL_FRAMEBUFFER, fbo_id_);
     /* Internal frame-buffers have only one color output and needs to be set every time. */
     if (immutable_ && fbo_id_ == 0) {
-      glDrawBuffer(gl_attachments_[0]);
+      glDrawBuffers(1, &gl_attachments_[0]);
     }
   }
 
@@ -601,7 +601,7 @@ void GLFrameBuffer::blit_to(
     BLI_assert(src->gl_attachments_[src_slot] != GL_NONE);
     BLI_assert(dst->gl_attachments_[dst_slot] != GL_NONE);
     glReadBuffer(src->gl_attachments_[src_slot]);
-    glDrawBuffer(dst->gl_attachments_[dst_slot]);
+    glDrawBuffers(1, &dst->gl_attachments_[dst_slot]);
   }
 
   context_->state_manager->apply_state();
