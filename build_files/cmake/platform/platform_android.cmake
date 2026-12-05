@@ -73,7 +73,7 @@ endforeach()
 string(APPEND CMAKE_CXX_FLAGS
   " -include ${CMAKE_SOURCE_DIR}/build_files/android/compat/atomic_ref_compat.hpp")
 
-option(BLENDER_ANDROID_GLES "Build the Android SDL/OpenGL ES path instead of NativeActivity/Vulkan" OFF)
+option(BLENDER_ANDROID_GLES "Build the Android SDL/OpenGL ES path instead of NativeActivity/Vulkan" ON)
 
 if(NOT BLENDER_ANDROID_GLES)
 # Blender needs newer Vulkan headers than the NDK ships. NDK 28 is at header
