@@ -73,6 +73,9 @@ endforeach()
 string(APPEND CMAKE_CXX_FLAGS
   " -include ${CMAKE_SOURCE_DIR}/build_files/android/compat/atomic_ref_compat.hpp")
 
+option(BLENDER_ANDROID_GLES "Build the Android SDL/OpenGL ES path instead of NativeActivity/Vulkan" OFF)
+
+if(NOT BLENDER_ANDROID_GLES)
 # Blender needs newer Vulkan headers than the NDK ships. NDK 28 is at header
 # version 275, which predates VK_KHR_dynamic_rendering_local_read that GHOST
 # uses unconditionally. Every other platform gets these from lib/<platform>/vulkan;
@@ -105,6 +108,7 @@ endif()
 find_library(VULKAN_LIBRARY vulkan REQUIRED)
 set(VULKAN_LIBRARIES ${VULKAN_LIBRARY})
 set(VULKAN_FOUND ON)
+endif()
 
 # Find harvested libs by rooting into their prefixes, never host paths.
 set(CMAKE_FIND_ROOT_PATH_MODE_PROGRAM BOTH)
@@ -172,15 +176,23 @@ set(HARU_ROOT_DIR ${LIBDIR}/haru)
 set(FFTW3_ROOT_DIR ${LIBDIR}/fftw3)
 set(openpgl_ROOT ${LIBDIR}/openpgl)
 
-# Vulkan surface from the NDK sysroot.
-set(WITH_VULKAN_BACKEND ON)
-set(WITH_GHOST_ANDROID ON)
-# Global so creator.cc (GHOST_android_launch) and the GHOST backend agree.
-add_definitions(-DWITH_GHOST_ANDROID)
-# volk must load the Android surface entrypoint (vkCreateAndroidSurfaceKHR).
-add_definitions(-DVK_USE_PLATFORM_ANDROID_KHR)
-
-include(${CMAKE_CURRENT_LIST_DIR}/platform_android_adrenotools.cmake)
+if(BLENDER_ANDROID_GLES)
+  # Use the existing SDLActivity + Gradle APK route with an OpenGL ES context.
+  set(WITH_VULKAN_BACKEND OFF)
+  set(WITH_GHOST_ANDROID OFF)
+  set(WITH_GHOST_SDL ON)
+  set(WITH_SDL ON)
+  set(WITH_OPENGL_BACKEND ON)
+else()
+  # Vulkan surface from the NDK sysroot.
+  set(WITH_VULKAN_BACKEND ON)
+  set(WITH_GHOST_ANDROID ON)
+  # Global so creator.cc (GHOST_android_launch) and the GHOST backend agree.
+  add_definitions(-DWITH_GHOST_ANDROID)
+  # volk must load the Android surface entrypoint (vkCreateAndroidSurfaceKHR).
+  add_definitions(-DVK_USE_PLATFORM_ANDROID_KHR)
+  include(${CMAKE_CURRENT_LIST_DIR}/platform_android_adrenotools.cmake)
+endif()
 
 # -----------------------------------------------------------------------------
 # Cross-compiled build tools (makesdna, makesrna, datatoc, msgfmt, shader_tool).
@@ -206,12 +218,16 @@ endforeach()
 # Desktop-only or not-yet-ported features: keep off for Android.
 set(WITH_GHOST_X11 OFF)
 set(WITH_GHOST_WAYLAND OFF)
-set(WITH_GHOST_SDL OFF)
-# The port uses NativeActivity, so SDL is not needed at all. Leaving WITH_SDL
-# on declares a dependency target that links SDL3::SDL3, which is never found.
-set(WITH_SDL OFF)
+if(BLENDER_ANDROID_GLES)
+  set(WITH_GHOST_SDL ON)
+  set(WITH_SDL ON)
+  set(WITH_OPENGL_BACKEND ON)
+else()
+  set(WITH_GHOST_SDL OFF)
+  set(WITH_SDL OFF)
+  set(WITH_OPENGL_BACKEND OFF)
+endif()
 set(WITH_X11 OFF)
-set(WITH_OPENGL_BACKEND OFF)
 set(WITH_GHOST_XDND OFF)
 set(WITH_AUDASPACE ON)
 set(WITH_COREAUDIO OFF)
