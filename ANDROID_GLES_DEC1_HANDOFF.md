@@ -168,3 +168,26 @@ Further targeted inspection of clean December 1 source confirms that merely crea
 - These checks are initialization blockers before the previously identified state/framebuffer/draw-call issues. Porting should therefore start with a clear GLES capability table and API-specific shader preamble, not a blanket version substitution.
 
 No source edits or build attempts were made in this inspection. Handoff update commit records the exact confirmed blockers; active branch remains isolated from `android`.
+
+
+## First GLES shader/backend/draw adapter pass (2026-12-05)
+
+Implemented and committed the first targeted GLES compatibility layer on `android-gles-dec1`:
+
+1. `source/blender/gpu/opengl/gl_shader.cc` — all four shader-stage preamble builders (vertex, geometry, fragment, compute) now branch on `epoxy_is_desktop_gl()`. GLES gets GLSL ES 3.20 (`#version 320 es`), high-precision float/int defaults, stage defines, array compatibility, and the GLES derivative-control extension only when detected. Desktop GLSL 4.30 generation remains in its original branch.
+   - Important limitation: GLES has no core shader-side BaseInstance builtin. For now the GLES preamble maps `gpu_BaseInstance` to zero and `gpu_InstanceIndex` to `gl_InstanceID`; this is explicitly provisional, not a full base-instance adapter.
+2. `source/blender/gpu/opengl/gl_backend.cc` — backend version gate now accepts desktop GL 4.3+ or GLES 3.2+, instead of rejecting every non-desktop context. Desktop-only ARB extension and SSBO checks are now limited to desktop GL; GLES startup is marked experimental/incomplete rather than being rejected solely because it lacks desktop ARB extension names.
+3. `source/blender/gpu/opengl/gl_batch.cc` — direct GLES instanced draws use GLES draw entry points and reject nonzero base-instance requests rather than silently drawing with incorrect instance data. Desktop draw calls remain unchanged.
+
+Commits:
+- `e8441ae37b7d878332ca905132dc269f152529b7` — GLES 3.2 shader preamble adapters.
+- `f90dd78da6eef2aa7e4a3cb996faaf357af7a37f` — GLES-aware backend version gate.
+- `472413593cf42f3c3eb96d741ac6a090c9eec362` — guarded GLES direct instanced draw path.
+
+Compatibility caveats still open:
+- Complete base-instance semantics for shader-side indexing and instanced attributes; GLES `EXT_base_instance` provides draw/attribute-offset entry points but does not by itself provide the desktop `gl_BaseInstanceARB` shader builtin. The temporary zero-base guard is safe against silently wrong draws but may stop code paths that request nonzero base instances.
+- GLES indirect/multi-draw-indirect support and command structure handling.
+- The shader preamble is not yet validated against every generated shader: extension macro dependencies, unsupported desktop GLSL constructs, and actual ES compiler diagnostics still need a real build/device pass.
+- Backend capability initialization and all desktop-only state/framebuffer calls still need a complete GLES audit.
+
+Validation status: source-level inspection only. No compile/configure/Gradle package/APK build or device test has been run. The December 1 `android` baseline is untouched.
