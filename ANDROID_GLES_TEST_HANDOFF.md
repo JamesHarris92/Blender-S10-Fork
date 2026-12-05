@@ -208,3 +208,7 @@ Updated: 2026-12-05 UTC
 
 ## Framebuffer-fetch note corrected (2026-12-05)
 - A short-lived fragment-preamble change attempted to emit `GL_EXT_shader_framebuffer_fetch` when the capability was true. Review of `GLBackend::capabilities_init()` showed Blender explicitly resets `GLContext::framebuffer_fetch_support = false` until this feature is proven safe. Removed the unnecessary directive rather than documenting a path that cannot currently activate. GLES framebuffer fetch remains disabled for the first test.
+
+
+## Build snapshot note (2026-12-05)
+- GLES run 47498879100 was triggered from commit `a947f7f626f9c38d801c6aa5930c020f3de1c20d`. Subsequent branch commits only removed an unused framebuffer-fetch preamble directive (the capability is forcibly disabled) and updated the handoff. The active run therefore tests the same substantive GLES implementation, though it does not include that cleanup.
