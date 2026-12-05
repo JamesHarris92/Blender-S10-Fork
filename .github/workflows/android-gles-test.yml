@@ -8,6 +8,8 @@ on:
       - ".github/workflows/android-gles-test.yml"
       - "source/blender/gpu/opengl/**"
       - "build_files/cmake/platform/platform_android.cmake"
+      - "build_files/cmake/platform/platform_android_gradle.cmake"
+      - "build_files/cmake/platform/platform_android_stage.cmake"
       - "build_files/android/**"
       - "release/android/**"
   workflow_dispatch:
