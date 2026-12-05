@@ -29,6 +29,8 @@ HOST="$BUILD_BASE/build_host_tools_$CONFIG"
 # Flavours get their own tree: WITH_ADRENOTOOLS is fixed at configure time, so a
 # shared tree hands whichever flavour configured it last to the other one.
 FLAVOUR="${BLENDER_ANDROID_FLAVOUR:-}"
+GLES="${BLENDER_ANDROID_GLES:-0}"
+if [ "$GLES" = "1" ] && [ -z "$FLAVOUR" ]; then FLAVOUR="-gles"; fi
 BUILD="$BUILD_BASE/build_android_$CONFIG$FLAVOUR"
 # An empty ADRENOTOOLS_ROOT keeps the loader out of the vendor build even when
 # the Turnip variables are exported in the calling shell.
@@ -37,6 +39,8 @@ ADRENOTOOLS_ARGS=()
 # Static OIDN from build_oidn.sh, which build.py runs for configs that denoise.
 OIDN_ARGS=()
 [ -z "${BLENDER_ANDROID_OIDN_ROOT:-}" ] || OIDN_ARGS=(-DANDROID_OIDN_ROOT="$BLENDER_ANDROID_OIDN_ROOT")
+GLES_ARGS=()
+[ "$GLES" = "1" ] && GLES_ARGS=(-DBLENDER_ANDROID_GLES=ON)
 FEATURES="build_files/android/android_features_$CONFIG.cmake"
 
 # A CMake build dir records its own absolute path; if it was moved, cmake refuses
@@ -74,7 +78,7 @@ cmake -S . -B "$BUILD" -G Ninja \
   -DCMAKE_TOOLCHAIN_FILE="$ANDROID_TOOLCHAIN_FILE" \
   -DANDROID_ABI="$ANDROID_ABI" -DANDROID_PLATFORM="android-$ANDROID_API" \
   -DHOST_C_COMPILER="$ANDROID_HOST_CC" -DHOST_CXX_COMPILER="$ANDROID_HOST_CXX" \
-  -DBLENDER_ANDROID_CONFIG="$CONFIG" "${ADRENOTOOLS_ARGS[@]}" "${OIDN_ARGS[@]}"
+  -DBLENDER_ANDROID_CONFIG="$CONFIG" "${ADRENOTOOLS_ARGS[@]}" "${OIDN_ARGS[@]}" "${GLES_ARGS[@]}"
 ninja -C "$BUILD" blender
 # Built separately: nothing links them, the glTF add-on dlopens them. Only the
 # configs that enable the codecs define these targets, so ask ninja first.
@@ -84,5 +88,18 @@ for _bridge in bf_intern_meshopt_bridge bf_intern_draco_bridge; do
   fi
 done
 
-echo "=== [$CONFIG] package APK ==="
-BLENDER_ANDROID_CONFIG="$CONFIG" BUILD="$BUILD" bash "$SCRIPT_DIR/apk/package.sh"
+if [ "$GLES" = "1" ]; then
+  echo "=== [$CONFIG] assemble SDL/OpenGL ES APK with Gradle ==="
+  cmake --build "$BUILD" --target gradle_assemble
+  APK="$BUILD/gradle/app/build/outputs/apk/release/app-release.apk"
+  if [ ! -s "$APK" ]; then
+    APK="$BUILD/gradle/app/build/outputs/apk/debug/app-debug.apk"
+  fi
+  [ -s "$APK" ] || { echo "[build_apk] Gradle did not produce an APK" >&2; exit 1; }
+  mkdir -p "$BUILD_BASE/artifacts"
+  cp "$APK" "$BUILD_BASE/artifacts/blender-gles-$CONFIG.apk"
+  echo "[build_apk] GLES APK: $BUILD_BASE/artifacts/blender-gles-$CONFIG.apk"
+else
+  echo "=== [$CONFIG] package APK ==="
+  BLENDER_ANDROID_CONFIG="$CONFIG" BUILD="$BUILD" bash "$SCRIPT_DIR/apk/package.sh"
+fi
