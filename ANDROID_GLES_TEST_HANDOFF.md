@@ -161,3 +161,14 @@ Updated: 2026-12-05 UTC
 - Updated `multi_draw_indirect()` so GLES uses the core single-command indirect entry point when `count == 1`; multiple commands fail explicitly until `GL_EXT_multi_draw_indirect` support or a correct CPU fallback is implemented. Desktop behavior is unchanged.
 - Khronos ES 3.2 documents the instanced/base-vertex commands and the single-command indirect draw entry points. This change avoids unconditional calls to desktop-only base-instance and multi-draw APIs on GLES. https://registry.khronos.org/OpenGL/specs/es/3.2/es_spec_3.2.pdf
 - This is a conservative bring-up path, not complete draw feature parity. It has not yet been compiled or run on the S10+.
+
+
+## Android GLES build route enabled (2026-12-05)
+- Added `BLENDER_ANDROID_GLES` option to `build_files/cmake/platform/platform_android.cmake`. Default remains OFF, preserving the existing NativeActivity/Vulkan build. When ON, Vulkan headers/library and adrenotools setup are skipped, `WITH_VULKAN_BACKEND` and `WITH_GHOST_ANDROID` are OFF, and SDL/GHOST SDL/OpenGL backend are ON.
+- This selects the existing `release/android` Gradle project whose `BlenderActivity` extends SDLActivity, and uses the existing `platform_android_gradle.cmake` `gradle_assemble` target. This is the intended SDL/Gradle path, not the NativeActivity APK packager.
+- Extended `build_files/android/build_apk.sh`: `BLENDER_ANDROID_GLES=1` selects a separate `-gles` build tree, passes `-DBLENDER_ANDROID_GLES=ON`, sets an install prefix inside that build tree, then invokes `gradle_assemble` and copies the result to `artifacts/blender-gles-<config>.apk`. The normal Vulkan packaging path is unchanged. Also removed the script's unconditional SDK/NDK environment unsets so CI-provided toolchain paths survive.
+- Made the Vulkan Android hardware feature optional in the shared Gradle manifest so the same app shell can be installed on GLES-only devices.
+- Added `.github/workflows/android-gles-test.yml` with the pinned NDK r30 beta1, Android SDK 36, Java 17, host build tools, Android prebuilt libraries, and a lite first-test APK artifact. Workflow is currently manual-dispatch only while the port is being edited, to avoid queuing a full multi-hour build for every small commit.
+- Three early workflow runs were automatically queued during initial setup before switching to manual dispatch; they may fail because they captured intermediate commits. The intended final run will be triggered manually once the build setup and source changes are ready.
+- Important unresolved check: verify SDL3 is found/linked in the Android dependency prefix when `WITH_GHOST_SDL` is enabled. The Gradle stage script copies all installed shared libraries, so the SDL3 shared library must be present in the install lib directory for `BlenderActivity.getLibraries()` to load it.
+- The GLES build route has not yet completed a configure, compile, Gradle assembly, or device test.
