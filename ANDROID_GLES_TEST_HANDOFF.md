@@ -204,3 +204,7 @@ Updated: 2026-12-05 UTC
 - Fragment GLES preamble now enables `GL_EXT_shader_framebuffer_fetch` only when `GLContext::framebuffer_fetch_support` reports the extension. This mirrors the existing desktop preamble's conditional behavior. A follow-up corrected the emitted newline escape; current source has a normal GLSL line break.
 - The one-shot GLES CI trigger produced run **47498879100**, currently fetching Blender LFS files and Android/Linux prebuilt libraries. Earlier run 47498839309 was cancelled by the subsequent trigger-file push; current run 47498879100 is the one to monitor. Do not push the trigger file again.
 - No GLES configure/compile result yet. The Vulkan diagnostic run 47494070546 was still in the build step at the last status check.
+
+
+## Framebuffer-fetch note corrected (2026-12-05)
+- A short-lived fragment-preamble change attempted to emit `GL_EXT_shader_framebuffer_fetch` when the capability was true. Review of `GLBackend::capabilities_init()` showed Blender explicitly resets `GLContext::framebuffer_fetch_support = false` until this feature is proven safe. Removed the unnecessary directive rather than documenting a path that cannot currently activate. GLES framebuffer fetch remains disabled for the first test.
