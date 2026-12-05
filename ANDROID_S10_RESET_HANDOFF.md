@@ -51,7 +51,7 @@ At the last check, both GitHub Actions jobs were still `in_progress`:
 - GLES run 47500568072: https://github.com/JamesHarris92/Blender-S10-Fork/actions/runs/47500568072
 - Vulkan run 47502073191: https://github.com/JamesHarris92/Blender-S10-Fork/actions/runs/47502073191
 
-The available GitHub connector tools in this session do not expose a cancel-workflow-run action. We must not claim either run was cancelled. The user was given the run pages and asked to use GitHub's **Cancel workflow** control. Recheck status before starting any replacement build. Do not start new builds while these may still be running.
+Both runs are now confirmed **completed / cancelled** on GitHub. They are no longer consuming build time. The available GitHub connector tools in this session did not expose a cancel-workflow-run action, so the user likely cancelled them through the run pages. Do not restart either experimental workflow. No replacement build has been started.
 
 ## Reset plan
 
