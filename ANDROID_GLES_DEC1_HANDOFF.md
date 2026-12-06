@@ -677,3 +677,17 @@ The S10+'s Adreno compiler crashes on the first compute shader compilation. The 
 - `drw_subdiv_fallback_to_cpu_if_broken()` re-tags geometry for reevaluation so the modifier can use CPU subdivision instead.
 
 Next change should avoid compiling these unsupported/unstable GPU subdivision compute shaders on this Android GLES target and mark GPU subdivision as broken before the first mesh evaluation, allowing Blender's existing CPU fallback. Keep this scoped to the Android GLES fork; do not alter desktop GL or the separate Vulkan baseline. Then build once and test. Do not claim full startup success until tested.
+
+
+## 2026-12-06 — Build #25 source fix committed; awaiting CI
+
+After symbolizing both #24 crashes, changed only the Android startup subdivision capability handling:
+
+- Source commit: `710f0952e06a901f7d069d9c740270e7c167f525`.
+- File: `source/blender/windowmanager/intern/wm_init_exit.cc`.
+- Added `GPU_capabilities.hh`.
+- Removed the Android startup call to `draw::DRW_subdiv_gpu_evaluator_probe()`, which was compiling the exact compute shader that crashed the Adreno driver.
+- Replaced it with `GPU_subdivision_evaluation_set_broken()` before the first scene/object evaluation. This tells Blender to use its existing CPU subdivision fallback instead of invoking the unstable GPU compute evaluator.
+- Scope is only `__ANDROID__` in the GLES branch. Desktop GL is unchanged; the separate Vulkan baseline branch is untouched.
+- This intentionally trades GPU subdivision performance for stability on Android. It does not remove subdivision functionality; it routes subdivision through the CPU path.
+- CI has not yet been run for this commit. Next: trigger one build, verify successful package + matching symbols, then ask user to test. Do not claim fixed until device test.
