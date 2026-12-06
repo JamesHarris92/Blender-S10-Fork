@@ -37,7 +37,7 @@ uint drw_resource_id_raw()
 #elif (defined(GPU_FRAGMENT_SHADER) || defined(GPU_LIBRARY_SHADER)) && defined(RESOURCE_ID_VARYING)
   return drw_ResourceID_iface.resource_id;
 #endif
-  return 0;
+  return 0u;
 }
 
 uint drw_resource_id()
@@ -53,7 +53,7 @@ uint drw_custom_id()
   return res_id_with_custom_id_buf[gpu_InstanceIndex].y;
 #  endif
 #endif
-  return 0;
+  return 0u;
 }
 
 float4x4 drw_modelmat()

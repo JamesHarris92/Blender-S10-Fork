@@ -697,6 +697,7 @@ struct Resources : public select::SelectMap {
   void init(bool clipping_enabled)
   {
     shaders = &overlay::ShaderModule::module_get(selection_type, clipping_enabled);
+#if !defined(__ANDROID__)
     shaders->anti_aliasing.ensure_compile_async();
     shaders->armature_degrees_of_freedom.ensure_compile_async();
     shaders->armature_envelope_fill.ensure_compile_async();
@@ -771,6 +772,7 @@ struct Resources : public select::SelectMap {
     shaders->wireframe_curve.ensure_compile_async();
     shaders->wireframe_mesh.ensure_compile_async();
     shaders->wireframe_points.ensure_compile_async();
+#endif  // !defined(__ANDROID__)
   }
 
   void begin_sync(int clipping_plane_count)
