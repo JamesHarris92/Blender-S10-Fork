@@ -45,7 +45,7 @@ enum [[host_shared]] gpLightType : uint32_t {
   GP_LIGHT_TYPE_AMBIENT = 3u,
 };
 
-#define GP_IS_STROKE_VERTEX_BIT (1 << 30)
+#define GP_IS_STROKE_VERTEX_BIT (1u << 30u)
 #define GP_VERTEX_ID_SHIFT 2
 #define GP_CORNER_TYPE_ROUND_BITS 0u
 #define GP_CORNER_TYPE_BEVEL_BITS 63u

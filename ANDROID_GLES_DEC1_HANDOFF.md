@@ -857,3 +857,53 @@ User tested build #27 twice and supplied:
 ### Broader compatibility review
 
 The user specifically requested a broader pass to avoid one-fix-per-hour iteration. Continue auditing the OpenGL backend and startup built-in shader set for desktop-only entry points or GLES-invalid GLSL, rather than assuming this fix is the only remaining issue. Do not add speculative changes without source evidence. Existing desktop-only calls in `gl_state.cc` are guarded by `epoxy_is_desktop_gl()`; apply the same explicit API split wherever desktop/GLES function names differ.
+
+
+## Build #28 device diagnostics and grouped overlay compatibility pass (2026-12-06)
+
+Build #28:
+- Commit: `7a41ba638983e8c80654d454b84b7ea53360e645`
+- Workflow run: `47644950040` (CI success).
+- APK artifact: `15988481921`.
+- Matching symbols artifact: `15988950070`.
+- APK native library Build ID: `ccd3e4d46c9246c6743492094883abdc94bbcf6b`, exactly matching the #28 debug-symbol artifact.
+
+Device report:
+- File: `bugreport-beyond2qltesq-SP1A.210812.016-2026-12-06-12-06-25.zip`.
+- Two fresh build #28 launches are visible in logcat (PIDs 30184 and 30505); the accidental older-app launch is excluded.
+- First launch produced `FS/data/tombstones/tombstone_02`: process uptime 14 seconds, SIGSEGV at 0xf0 in Qualcomm `libllvm-glnext.so` while compiling a GLES vertex shader. Native stack enters Blender at `GLShader::create_shader_stage()`, `vertex_shader_from_glsl()`, then `ShaderCompiler::compile()`.
+- Symbolized caller frames from matching #28 symbols:
+  - `overlay::Resources::init(bool)`, `overlay_private.hh:732`, specifically `shaders->extra_wire.ensure_compile_async()`.
+  - `overlay::Instance::init()`, `overlay_instance.cc:31`.
+  - Overlay engine initialization during `DRWContext::engines_init_and_sync()`.
+- This is a crash inside the Adreno shader compiler during compilation requested by Blender, not a Blender null dereference.
+
+Fresh #28 shader diagnostics:
+1. First launch PID 30184:
+   - `overlay_antialiasing_pipeline` vertex/fragment shader compilation reports 19/21 errors.
+   - `overlay_shader_shared.hh`: `VertexClass` values and `OVERLAY_ParticleShape` use signed integer literals despite uint32_t underlying type; Adreno reports non-matching const initializer types.
+   - `overlay_antialiasing.bsl.hh`: runtime-derived `const int2 texel` is rejected; inferred local array initializer for `TexelData neighbors[] = {...}` is rejected (syntax error).
+   - `overlay_extra_wire` compilation then reports `draw_shader_shared.hh:83`: `static uint drw_view_id = 0` assigns a signed literal to uint.
+   - Ray-query include diagnostics appear in the failed-source mapping after the shader errors; not independently confirmed as a root cause.
+2. Second launch PID 30505:
+   - Reproduces `overlay_extra_wire_object` and `overlay_extra_wire` vertex/fragment shader failures.
+   - Same signed/unsigned constant issues in `draw_shader_shared.hh` and `overlay_shader_shared.hh`.
+   - Additional return-type errors are downstream of failed shader preprocessing/compilation; re-evaluate after primary type issues are corrected.
+
+Grouped source changes:
+- `overlay_shader_shared.hh`: use unsigned literals for every `VertexClass` and `OVERLAY_ParticleShape` enumerator; make `OVERLAY_UVLineStyle` values explicit unsigned constants.
+- `draw_shader_shared.hh`: initialize `drw_view_id` with `0u`.
+- `overlay_antialiasing.bsl.hh`: remove const from runtime-derived `texel`; replace inferred aggregate array initializer with a fixed four-element array and explicit element assignments.
+- `image_shader_shared.hh`: convert uint32_t enum values to unsigned literals as a preventive shared-header fix.
+- `gpencil_shader_shared.hh`: make the stroke-vertex bit macro unsigned.
+- Workflow: add `source/blender/draw/**` to push path filters. Previously the workflow watched GPU paths but not draw paths, so draw-only compatibility patches would not automatically trigger CI.
+
+Additional review:
+- Reviewed all `uint32_t` host-shared enums in draw engine shared headers. Other inspected enum groups already use unsigned literals; the image flags enum was the other clear unsigned-literal inconsistency and is corrected preventively.
+- Reviewed the overlay BSL shader set for the same local `const int2` and inferred-array initializer patterns; the anti-aliasing shader contained the confirmed offending pattern.
+- No ray-query implementation change is made because the current logs do not establish that include as an independent root cause.
+
+Validation:
+- These are targeted source changes based on both #28 launch logs and the matching symbolized stack.
+- CI build and APK validation are still pending.
+- Do not claim runtime success until the user tests the resulting APK.

@@ -208,7 +208,7 @@ struct FragOut {
                             [[resource_table]] const Uniform &uni,
                             [[out]] FragOut &frag)
 {
-  const int2 texel = int2(frag_coord.xy);
+  int2 texel = int2(frag_coord.xy);
 
   /* Fetch center pixel. */
   TexelData center = srt.fetch_texel(texel, int2(0));
@@ -220,10 +220,11 @@ struct FragOut {
   }
 
   /* Fetch a cross of neighboring pixels. */
-  TexelData neighbors[] = {srt.fetch_texel(texel, int2(1, 0)),
-                           srt.fetch_texel(texel, int2(-1, 0)),
-                           srt.fetch_texel(texel, int2(0, 1)),
-                           srt.fetch_texel(texel, int2(0, -1))};
+  TexelData neighbors[4];
+  neighbors[0] = srt.fetch_texel(texel, int2(1, 0));
+  neighbors[1] = srt.fetch_texel(texel, int2(-1, 0));
+  neighbors[2] = srt.fetch_texel(texel, int2(0, 1));
+  neighbors[3] = srt.fetch_texel(texel, int2(0, -1));
 
   /* Find the furthest non-line texel among neighbors. */
   TexelData background = furthest_texel(center, neighbors, srt.do_background_fetch);

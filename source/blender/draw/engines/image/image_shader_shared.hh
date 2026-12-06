@@ -11,11 +11,11 @@
 #include "GPU_shader_shared_utils.hh"
 
 enum [[host_shared]] eImageDrawFlags : uint32_t {
-  IMAGE_DRAW_FLAG_DEFAULT = 0,
-  IMAGE_DRAW_FLAG_SHOW_ALPHA = (1 << 0),
-  IMAGE_DRAW_FLAG_APPLY_ALPHA = (1 << 1),
-  IMAGE_DRAW_FLAG_SHUFFLING = (1 << 2),
-  IMAGE_DRAW_FLAG_DEPTH = (1 << 3),
+  IMAGE_DRAW_FLAG_DEFAULT = 0u,
+  IMAGE_DRAW_FLAG_SHOW_ALPHA = (1u << 0u),
+  IMAGE_DRAW_FLAG_APPLY_ALPHA = (1u << 1u),
+  IMAGE_DRAW_FLAG_SHUFFLING = (1u << 2u),
+  IMAGE_DRAW_FLAG_DEPTH = (1u << 3u),
 };
 #ifndef GPU_SHADER
 ENUM_OPERATORS(eImageDrawFlags)
