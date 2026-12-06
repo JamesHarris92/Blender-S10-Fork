@@ -960,3 +960,17 @@ Rather than compile every optional overlay shader on the Android GLES startup th
 This is a deliberate first-launch compatibility/performance tradeoff for the Android GLES branch only. It does not claim the optional shader families are fixed; their diagnostics remain recorded for later passes. Desktop behavior and the separate Vulkan `android` branch remain unchanged.
 
 Build #30 must still complete CI, pass APK static checks, and be tested on the S10+ before any runtime success claim.
+
+
+### Build #30 source commit and CI trigger correction
+
+- Implemented source patch commit: `c25b3bb8e2e530e72b17a71b50af782ce98f5804`.
+- Added workflow comment/trigger commit and preserved the source tree in commit: `4f95916b31749bc09c75cd6f544dd2986dfac8cb`.
+- Files changed for the source patch:
+  - `overlay_private.hh`: wraps the bulk overlay shader `ensure_compile_async()` list in `#if !defined(__ANDROID__)`. Android GLES now relies on the existing `StaticShader::get()` on-demand compile path; desktop eager precompilation is unchanged.
+  - `overlay_antialiasing.bsl.hh`: removes `const` from the two runtime-derived locals identified by #29 logs.
+  - `draw_model_lib.glsl`: changes both uint-returning fallback literals to `0u`.
+- Verified the active branch contains these source edits after the workflow-trigger commit.
+- CI workflow run: `47713709448`, run number `32`, head commit `4f95916b31749bc09c75cd6f544dd2986dfac8cb`; status was `pending` when recorded.
+- Run URL: https://github.com/JamesHarris92/Blender-S10-Fork/actions/runs/47713709448
+- No APK or device validation exists for this patch yet. Wait for CI completion, inspect the APK and matching symbols, then ask for a phone test.
