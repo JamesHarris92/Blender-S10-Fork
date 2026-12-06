@@ -112,6 +112,7 @@
 #include "UI_string_search.hh"
 
 #include "GPU_context.hh"
+#include "GPU_capabilities.hh"
 
 #ifdef WITH_GHOST_ANDROID
 #  define WM_ANDROID_BOOT_LOG(stage) \
@@ -352,18 +353,10 @@ void WM_init(bContext *C, int argc, const char **argv)
     GPU_context_begin_frame(GPU_context_active_get());
     ui::init();
 #ifdef __ANDROID__
-    /* Find out now whether the GPU subdivision evaluator actually runs on this driver.
-     *
-     * Qualcomm's Adreno driver refuses the compute pipelines for several of its shaders, and
-     * that is only discovered while they are built. Left to the first draw, the subsurf modifier
-     * has already handed the surface to an evaluator that produces nothing, and the object is
-     * drawn from buffers that were never written -- it disappears, or explodes across the
-     * viewport, until something re-runs the modifier stack. Building them here, inside the same
-     * render block that just set up the interface and long before any subdivision modifier can
-     * exist, lets the modifier take the CPU path from its very first evaluation.
-     *
-     * Desktop drivers do not have this problem, so this cost is not paid there. */
-    draw::DRW_subdiv_gpu_evaluator_probe();
+    /* The Adreno GLES compiler can crash inside the driver while compiling Blender's GPU
+     * subdivision compute shaders. Do not probe these shaders during startup: mark the GPU
+     * evaluator unavailable so subdivision modifiers use Blender's existing CPU fallback. */
+    GPU_subdivision_evaluation_set_broken();
 #endif
     GPU_context_end_frame(GPU_context_active_get());
     GPU_render_end();
