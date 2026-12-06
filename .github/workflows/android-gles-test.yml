@@ -1,5 +1,7 @@
 name: Android GLES first test APK
 
+# Build #30: verify lazy overlay shader compilation on Android GLES.
+
 on:
   push:
     branches:

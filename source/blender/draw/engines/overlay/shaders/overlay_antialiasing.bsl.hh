@@ -230,10 +230,10 @@ struct FragOut {
   TexelData background = furthest_texel(center, neighbors, srt.do_background_fetch);
 
   /* Store until after blend, does the center pixel have alpha? */
-  bool original_center_has_alpha = center.color.a < 1.0f;
+  const bool original_center_has_alpha = center.color.a < 1.0f;
 
   /* Blend center color over background. */
-  float kernel_size = uni.uniform_buf.sizes.pixel * 0.5f - 0.5f;
+  const float kernel_size = uni.uniform_buf.sizes.pixel * 0.5f - 0.5f;
   center_kernel(center, background, kernel_size, srt.do_smooth_lines);
   /* We don't order fragments; instead blending neighbors alpha-over/alpha-under based on
    * a tracked depth for each neighbor, using the center pixel as starting reference. */
