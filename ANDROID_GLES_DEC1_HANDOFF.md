@@ -735,4 +735,19 @@ The next patch is deliberately grouped before a single CI run:
 - Replace the affected local brace-initialized arrays with explicit element assignments, avoiding the syntax rejected by the Adreno GLES compiler.
 - Preserve desktop behavior; the changes are scoped to the affected shader generation and source expressions.
 
-These changes still need to be committed, built, and tested. Do not claim launch success until the next APK is tested on the S10+.
+The grouped compatibility patch was committed as `fd9b6d6babb413a9e18a92a27172c09848553876` (`Fix GLES built-in shader compatibility for Adreno`). It still needs a successful APK build and device test. Do not claim launch success until the next APK is tested on the S10+.
+
+
+### Build #26 — grouped GLES shader compatibility patch
+
+- Patch commit: `fd9b6d6babb413a9e18a92a27172c09848553876`.
+- Workflow run #26: `47626493612`, currently `in_progress`.
+- Run URL: https://github.com/JamesHarris92/Blender-S10-Fork/actions/runs/47626493612
+- Changed files:
+  - `source/blender/gpu/opengl/gl_shader.cc`: emit the explicit depth output layout declaration only for desktop OpenGL; GLES uses its built-in `gl_FragDepth`.
+  - `source/blender/gpu/shaders/gpu_shader_text.bsl.hh`: make unsigned comparisons type-correct and replace the two brace-initialized blur-weight arrays with explicit element assignments.
+  - `source/blender/gpu/shaders/gpu_shader_polyline.bsl.hh`: use unsigned literals in seven index-offset expressions.
+  - `source/blender/gpu/shaders/gpu_shader_widget_base.bsl.hh`: replace four brace-initialized local coordinate arrays with explicit element assignments.
+  - This handoff was updated with the exact #25 diagnosis and patch/build status.
+- These are source-level compatibility corrections based on the actual #25 Adreno compiler errors. They have not yet been validated by CI or on the phone.
+- Next: monitor #26; if it builds, verify APK and matching debug symbols, then send the APK to the user for device testing.
