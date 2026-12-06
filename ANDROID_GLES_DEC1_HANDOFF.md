@@ -691,3 +691,8 @@ After symbolizing both #24 crashes, changed only the Android startup subdivision
 - Scope is only `__ANDROID__` in the GLES branch. Desktop GL is unchanged; the separate Vulkan baseline branch is untouched.
 - This intentionally trades GPU subdivision performance for stability on Android. It does not remove subdivision functionality; it routes subdivision through the CPU path.
 - CI has not yet been run for this commit. Next: trigger one build, verify successful package + matching symbols, then ask user to test. Do not claim fixed until device test.
+
+
+- Build #25 triggered by the workflow-path adjustment: run `47617625046`, source commit `f909805cba15c6bf3a78909769c31663a75a6e92` (includes code fix commit `710f0952e06a901f7d069d9c740270e7c167f525`). At time of this note it is queued; no APK or build result yet.
+- Updated workflow path filters to include `source/blender/windowmanager/**`, so future window-manager startup compatibility fixes automatically trigger this CI workflow.
+- Run URL: https://github.com/JamesHarris92/Blender-S10-Fork/actions/runs/47617625046
