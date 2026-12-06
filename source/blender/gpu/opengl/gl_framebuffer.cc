@@ -19,6 +19,17 @@
 
 namespace blender::gpu {
 
+/* Desktop OpenGL and OpenGL ES expose different depth-clear entry points. */
+static void gl_clear_depth(const float depth)
+{
+  if (epoxy_is_desktop_gl()) {
+    glClearDepth(depth);
+  }
+  else {
+    glClearDepthf(depth);
+  }
+}
+
 /* -------------------------------------------------------------------- */
 /** \name Creation & Deletion
  * \{ */
@@ -460,7 +471,7 @@ void GLFrameBuffer::clear(GPUFrameBufferBits buffers,
   }
   if (buffers & GPU_DEPTH_BIT) {
     GPU_depth_mask(true);
-    glClearDepth(clear_depth);
+    gl_clear_depth(clear_depth);
   }
   if (buffers & GPU_STENCIL_BIT) {
     GPU_stencil_write_mask_set(0xFFu);
@@ -500,7 +511,7 @@ void GLFrameBuffer::clear_attachment(GPUAttachmentType type, const double4 clear
   context_->state_manager->apply_state();
 
   if (ELEM(type, GPU_FB_DEPTH_ATTACHMENT, GPU_FB_DEPTH_STENCIL_ATTACHMENT)) {
-    glClearDepth(float(clear_value.x));
+    gl_clear_depth(float(clear_value.x));
     glClear(to_gl(GPU_DEPTH_BIT));
   }
   else {
