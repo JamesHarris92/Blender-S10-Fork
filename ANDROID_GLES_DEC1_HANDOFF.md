@@ -816,3 +816,44 @@ Prepare one build with the directly evidenced fixes:
 - In `gpu_shader_node_socket.bsl.hh`, remove the `const` qualifier from the two runtime-derived `float2` locals (`rect_corner` and `mirrored_uv`) in both branches.
 - Keep all changes scoped to these built-in shader sources; no desktop/Vulkan branch changes.
 - CI should trigger on this branch for `source/blender/gpu/**`. Verify successful APK + matching symbols before asking for the next device test. Do not claim fixed until device launch is confirmed.
+
+
+## 2026-12-06 — Build #27 crash logs and depth-clear API fix
+
+User tested build #27 twice and supplied:
+`bugreport-beyond2qltesq-SP1A.210812.016-2026-12-06-03-29-07.zip`.
+
+### Correctly separated old and new app runs
+
+- Tombstone `FS/data/tombstones/tombstone_01` at 03:26:52 is the accidental old-app launch the user asked us to ignore.
+- Its `libblender.so` Build ID is `9ca94582cfa6d8de2d10bf4dba18ffc6b475ecfd`, matching build #26 symbols, not #27.
+- Build #27 symbol artifact `15984792952` has Build ID `cf938d2d4f320e0fba449b14b442ee7e60684530`.
+- The two build #27 launches are visible in logcat, but Android did not preserve tombstones for them. Both process exits are logged as SIGABRT:
+  - PID 12566 at 03:28:56.540.
+  - PID 13039 at 03:29:12.898.
+- Immediately before both aborts, Blender logs:
+  `No provider of glClearDepth found. Requires one of: Desktop OpenGL 1.0`.
+- This is the confirmed build #27 failure. It is no longer the earlier keyframe-shape shader failure; the new build progressed to framebuffer depth clearing.
+
+### Root cause
+
+- `source/blender/gpu/opengl/gl_framebuffer.cc` calls desktop-only `glClearDepth()` in both:
+  - `GLFrameBuffer::clear()`
+  - `GLFrameBuffer::clear_attachment()`
+- OpenGL ES exposes the equivalent operation as `glClearDepthf()`.
+- The desktop function name is not available through the active GLES API provider, so Blender's GL dispatch aborts.
+
+### Fix committed
+
+- Commit: `7a41ba638983e8c80654d454b84b7ea53360e645`
+- Added a small `gl_clear_depth(float)` helper:
+  - Desktop GL calls `glClearDepth()`.
+  - GLES calls `glClearDepthf()`.
+- Routed both framebuffer depth-clear call sites through the helper.
+- This preserves desktop behavior and uses the GLES 3.x API on Android.
+- Source-level patch validation passed; no APK build has completed yet.
+- Since this change is under `source/blender/gpu/**`, the Android GLES workflow should trigger automatically. Next: verify CI result and matching APK/symbol artifacts before the next device test.
+
+### Broader compatibility review
+
+The user specifically requested a broader pass to avoid one-fix-per-hour iteration. Continue auditing the OpenGL backend and startup built-in shader set for desktop-only entry points or GLES-invalid GLSL, rather than assuming this fix is the only remaining issue. Do not add speculative changes without source evidence. Existing desktop-only calls in `gl_state.cc` are guarded by `epoxy_is_desktop_gl()`; apply the same explicit API split wherever desktop/GLES function names differ.
