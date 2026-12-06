@@ -467,3 +467,19 @@ A targeted source fix has now been committed in GHOST_WindowSDL.cc (commit `48fc
 This is a defensive fix for a confirmed unsafe code path, not yet a confirmed root-cause fix. If the actual window creation fails because of SDL's one-window restriction, this prevents the secondary null dereference and exposes the original SDL error in logcat. If window creation succeeds but GLES context creation fails, the new logs expose the failing context version/error.
 
 The source commit triggers another CI run. No device retest is requested until a new APK is built and the current failure is better understood.
+
+
+## 2026-12-06 — GLES first-test build #21 completed
+
+- Workflow run #21: `47575433830`, completed successfully.
+- Source commit: `48fc8435f078bf78b85d782a9ea53d1169a5a1d2` (`Guard SDL window failure and log GLES context errors`).
+- APK artifact ID: `15963710256`, name `blender-android-gles-first-test`, ZIP size 316,879,243 bytes; contained APK `blender-5.3.0-android-gles-test.apk`, 321,722,347 bytes.
+- Extracted APK SHA-256: `a6934561138ca584cd707175b4233349bfa63c09c083d9d60388bdc98ee15f91`.
+- Package inspection confirms DEX includes `org.libsdl.app.SDLActivity` and `org.blender.blender.BlenderActivity`; arm64 package includes `libSDL3.so`, `libblender.so`, and `libc++_shared.so`.
+- Debug-symbol artifact ID: `15962689959`, name `blender-android-gles-debug-symbols`, ZIP size 440,426,625 bytes. Contains `libblender.so.debug` (1,723,563,104 bytes), `candidates.txt`, and `source.txt`.
+- Matching Build ID verified in APK's `libblender.so` and `libblender.so.debug`: `2cf542d6601845632a81ba761a4a152e1d1fb8cd`. The earlier device tombstones 19/20 were Build ID `7c6be217600d6389bd84dc2dffa4c66a3e932573`, so those old addresses must NOT be symbolized against this new symbol file. The new symbols are suitable for a fresh crash report from this build.
+- Build success and package integrity are verified; device runtime behavior is NOT yet verified. The SDL window guard is diagnostic/defensive, not a confirmed crash fix.
+- Test APK was downloaded and extracted locally at `/mnt/data/blender-5.3.0-android-gles-test.apk` for delivery to the user.
+- GitHub run: https://github.com/JamesHarris92/Blender-S10-Fork/actions/runs/47575433830
+- APK artifact: https://github.com/JamesHarris92/Blender-S10-Fork/actions/runs/47575433830/artifacts/15963710256
+- Debug-symbol artifact: https://github.com/JamesHarris92/Blender-S10-Fork/actions/runs/47575433830/artifacts/15962689959
