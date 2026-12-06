@@ -597,3 +597,26 @@ This is consistent with the already documented clean-source issue: `source/blend
 - Implement and validate the smallest API-specific shader-generation correction, preserving desktop GL behavior. Then bundle related fixes into one CI build rather than triggering separate hour-long builds for each small commit.
 - Do not claim the app works until a subsequent APK is tested on the S10+.
 
+
+
+## 2026-12-06 — GLES shader preamble newline bug found and fixed
+
+After symbolizing build #22 and finding the repeated Adreno `Invalid #version` errors, inspected the exact GLES shader preamble code in `source/blender/gpu/opengl/gl_shader.cc`.
+
+Root cause found in our GLES-only preamble strings:
+- The four GLES stage builders (vertex, geometry, fragment, compute) used C++ string literals containing a double-escaped newline: e.g. `"#version 320 es\\\\n"` in source text.
+- This emitted the literal characters backslash+n instead of an actual newline after the GLSL version directive and after subsequent preamble lines.
+- The Adreno compiler therefore rejected the shader version directive as `Invalid #version`.
+- The desktop GL preamble strings used normal newline escapes and were not affected.
+
+Fix committed:
+- Commit `7748a7a34c0471451ab4ca120daf6ab244972318` — `Fix escaped newlines in GLES shader preambles`.
+- Corrected all 24 double-escaped newline sequences in the GLES-only preamble section to normal C++ newline escapes.
+- The desktop GLSL 4.30 preamble code was left unchanged.
+- This is a direct source-level explanation matching the device's compiler error. It has not yet been compiled or tested on the phone.
+
+Build queue:
+- Build #23 (run `47600211403`, source commit `388964b934857cf898c80cf453298e901e00cf38`) was already compiling before this shader fix was committed. It does not contain this fix. Let it finish and retain the artifact, but it is not expected to resolve the #22 shader crash.
+- Commit `7748a7a...` triggers the next CI build with the actual shader preamble correction. Verify that build and matching symbols before asking the user to test.
+- Related fixes should continue to be batched before triggering expensive builds.
+
