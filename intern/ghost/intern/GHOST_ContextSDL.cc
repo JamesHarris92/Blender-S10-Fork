@@ -38,22 +38,20 @@ GHOST_ContextSDL::GHOST_ContextSDL(const GHOST_ContextParams &context_params,
 
 GHOST_ContextSDL::~GHOST_ContextSDL()
 {
-  if (context_ == nullptr) {
-    return;
-  }
-
-  if (window_ != nullptr && context_ == SDL_GL_GetCurrentContext()) {
-    SDL_GL_MakeCurrent(window_, nullptr);
-  }
-  if (context_ != s_sharedContext || s_sharedCount == 1) {
-    assert(s_sharedCount > 0);
-
-    s_sharedCount--;
-
-    if (s_sharedCount == 0) {
-      s_sharedContext = nullptr;
+  if (context_ != nullptr) {
+    if (window_ != nullptr && context_ == SDL_GL_GetCurrentContext()) {
+      SDL_GL_MakeCurrent(window_, nullptr);
     }
-    SDL_GL_DestroyContext(context_);
+    if (context_ != s_sharedContext || s_sharedCount == 1) {
+      assert(s_sharedCount > 0);
+
+      s_sharedCount--;
+
+      if (s_sharedCount == 0) {
+        s_sharedContext = nullptr;
+      }
+      SDL_GL_DestroyContext(context_);
+    }
   }
 
   if (hidden_window_ != nullptr) {
@@ -117,39 +115,47 @@ GHOST_TSuccess GHOST_ContextSDL::initializeDrawingContext()
                                       SDL_WINDOW_OPENGL | SDL_WINDOW_BORDERLESS |
                                           SDL_WINDOW_HIDDEN);
 
+    if (hidden_window_ == nullptr) {
+      SDL_LogError(SDL_LOG_CATEGORY_APPLICATION,
+                   "GHOST: Failed to create hidden SDL window for offscreen GL context: %s",
+                   SDL_GetError());
+      return GHOST_kFailure;
+    }
     window_ = hidden_window_;
   }
 
   context_ = SDL_GL_CreateContext(window_);
-
-  GHOST_TSuccess success;
-
-  if (context_ != nullptr) {
-    if (!s_sharedContext) {
-      s_sharedContext = context_;
-    }
-    s_sharedCount++;
-
-    success = SDL_GL_MakeCurrent(window_, context_) ? GHOST_kSuccess : GHOST_kFailure;
-
-    {
-      const GHOST_TVSyncModes vsync = getVSync();
-      if (vsync != GHOST_kVSyncModeUnset) {
-        setSwapInterval(int(vsync));
-      }
-    }
-
-    initClearGL();
-    SDL_GL_SwapWindow(window_);
-
-    active_context_ = this;
-    success = GHOST_kSuccess;
-  }
-  else {
-    success = GHOST_kFailure;
+  if (context_ == nullptr) {
+    SDL_LogError(SDL_LOG_CATEGORY_APPLICATION,
+                 "GHOST: SDL_GL_CreateContext failed for offscreen GL context: %s",
+                 SDL_GetError());
+    return GHOST_kFailure;
   }
 
-  return success;
+  if (!s_sharedContext) {
+    s_sharedContext = context_;
+  }
+  s_sharedCount++;
+
+  if (!SDL_GL_MakeCurrent(window_, context_)) {
+    SDL_LogError(SDL_LOG_CATEGORY_APPLICATION,
+                 "GHOST: SDL_GL_MakeCurrent failed for offscreen GL context: %s",
+                 SDL_GetError());
+    return GHOST_kFailure;
+  }
+
+  {
+    const GHOST_TVSyncModes vsync = getVSync();
+    if (vsync != GHOST_kVSyncModeUnset) {
+      setSwapInterval(int(vsync));
+    }
+  }
+
+  initClearGL();
+  SDL_GL_SwapWindow(window_);
+
+  active_context_ = this;
+  return GHOST_kSuccess;
 }
 
 GHOST_TSuccess GHOST_ContextSDL::releaseNativeHandles()
