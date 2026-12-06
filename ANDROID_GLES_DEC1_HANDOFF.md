@@ -633,3 +633,47 @@ Build queue:
 - Device/runtime status: NOT YET TESTED. Build success and package verification do not prove the GLES shader correction works on the S10+.
 - Next action: user installs build #24 and reports whether Blender reaches the interface. If it crashes, obtain a fresh bugreport and symbolize only against this build's matching debug-symbol artifact.
 - Build #23 (run `47600211403`) was cancelled by the user and is confirmed cancelled; it did not produce the test APK.
+
+
+## 2026-12-06 — Build #24 device crashes symbolized
+
+User tested the build #24 APK from run `47609909816` twice, as usual: first launch after a fresh install, then a second launch after beginning the bugreport. Both launches crashed. Bugreport supplied: `bugreport-beyond2qltesq-SP1A.210812.016-2026-12-05-22-09-22.zip`.
+
+### Exact crash records
+
+- First launch: tombstone_26, 2026-12-05 22:09:08.959, process uptime 10s.
+- Second launch: tombstone_27, 2026-12-05 22:09:28.415, process uptime 2s.
+- Both are SIGSEGV null-pointer accesses (fault address `0xf0`) on SDLThread, inside Qualcomm's vendor Adreno shader compiler:
+  - `/vendor/lib64/libllvm-glnext.so`, `QGLCCompileToIRShader`
+  - Called through `libGLESv2_adreno.so`.
+- Both crashes have Blender library Build ID `1f1c49ce596014e7574c2c9656bf9b2f6ff7b9d9`.
+- Downloaded #24 debug-symbol artifact `15973526419`; its `libblender.so.debug` Build ID exactly matches `1f1c49ce596014e7574c2c9656bf9b2f6ff7b9d9`. Symbolization is therefore against the correct #24 binary, not a prior build.
+
+### Symbolized Blender call path
+
+First launch's Blender frames:
+- `0x33a4d30`: `blender::gpu::GLShader::create_shader_stage(...)`, `source/blender/gpu/opengl/gl_shader.cc:1347` — the call site reaches `glCompileShader(shader)`.
+- `0x33a5844`: `blender::gpu::GLShader::compute_shader_from_glsl(...)`, `gl_shader.cc:1419`.
+- `0x302b7a0`: `blender::gpu::ShaderCompiler::compile(...)`, `source/blender/gpu/intern/gpu_shader.cc:1014`.
+- `0x3036da4`: `blender::gpu::StaticShader::get()`, `GPU_shader.hh:522`.
+- `0x3670a50`: `blender::draw::DRW_subdiv_gpu_evaluator_probe()`, `source/blender/draw/intern/draw_cache_impl_subdivision.cc:1855`.
+- `0x3536cdc`: `blender::WM_init(...)`, `source/blender/windowmanager/intern/wm_init_exit.cc:366`.
+
+This is conclusive: the crash is triggered by Blender's Android startup preflight that compiles GPU subdivision compute shaders, not by the old font shader path. The first launch's longer uptime is consistent with reaching this later initialization stage.
+
+### Shader-version correction status
+
+The bugreport contains older logcat entries at 20:37 from a prior installed binary that still report Adreno `Invalid #version`. The two build #24 launch windows at 22:09 instead crash in the Adreno compiler during compute-shader compilation; there are no corresponding `Invalid #version` errors in those launch windows. This is encouraging evidence that build #24's GLES preamble newline correction got past the previous shader-version failure, although it does not establish that all shaders compile successfully.
+
+### Next targeted fix
+
+The active branch's Android-only startup code explicitly calls `DRW_subdiv_gpu_evaluator_probe()` immediately after UI GPU initialization. That probe eagerly compiles three subdivision compute shaders:
+- `PATCH_EVALUATION`
+- `BUFFER_NORMALS_ACCUMULATE`
+- `BUFFER_LNOR`
+
+The S10+'s Adreno compiler crashes on the first compute shader compilation. The branch already has a capability flag and CPU fallback path:
+- `GPU_subdivision_evaluation_set_broken()` / `GPU_subdivision_evaluation_broken()` in `GPU_capabilities.hh`.
+- `drw_subdiv_fallback_to_cpu_if_broken()` re-tags geometry for reevaluation so the modifier can use CPU subdivision instead.
+
+Next change should avoid compiling these unsupported/unstable GPU subdivision compute shaders on this Android GLES target and mark GPU subdivision as broken before the first mesh evaluation, allowing Blender's existing CPU fallback. Keep this scoped to the Android GLES fork; do not alter desktop GL or the separate Vulkan baseline. Then build once and test. Do not claim full startup success until tested.
