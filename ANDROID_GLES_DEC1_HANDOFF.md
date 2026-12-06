@@ -620,3 +620,16 @@ Build queue:
 - Commit `7748a7a...` triggers the next CI build with the actual shader preamble correction. Verify that build and matching symbols before asking the user to test.
 - Related fixes should continue to be batched before triggering expensive builds.
 
+
+
+## 2026-12-06 — GLES first-test build #24 completed successfully
+
+- Workflow run #24: `47609909816`, completed with conclusion `success`.
+- Source commit: `7748a7a34c0471451ab4ca120daf6ab244972318` — `Fix escaped newlines in GLES shader preambles`.
+- All workflow steps completed successfully, including dependency fetch, GLES configuration, native host-code generation, Android GLES compile/package, matching debug-symbol preservation, APK package verification, and both artifact uploads.
+- APK artifact: `15972859494`, name `blender-android-gles-first-test`, size 316,880,946 bytes; SHA-256 digest reported by GitHub: `68f2d702fc70e14fb413b0fc19adb6377716dbd46d929aedbae9b667bf42b0cd`.
+- Matching debug-symbol artifact: `15973526419`, name `blender-android-gles-debug-symbols`, size 440,476,647 bytes; digest `4ea033b58afc3873e11873baa639c37eabb0827cd85d4be8b01c9ac5c16e59ae`.
+- Run: https://github.com/JamesHarris92/Blender-S10-Fork/actions/runs/47609909816
+- Device/runtime status: NOT YET TESTED. Build success and package verification do not prove the GLES shader correction works on the S10+.
+- Next action: user installs build #24 and reports whether Blender reaches the interface. If it crashes, obtain a fresh bugreport and symbolize only against this build's matching debug-symbol artifact.
+- Build #23 (run `47600211403`) was cancelled by the user and is confirmed cancelled; it did not produce the test APK.
