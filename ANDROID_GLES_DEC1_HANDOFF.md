@@ -533,3 +533,67 @@ Source trace:
 - If the build succeeds, provide the GitHub Actions artifact link (not a sandbox link; sandbox downloads failed previously). The user should install the new APK over the previous test build and report startup behavior.
 - If it still fails, collect the new tombstone and symbolize against that exact build's debug-symbol artifact. In particular, check whether the failure moved past `WM_system_gpu_context_activate()`, whether the offscreen context is current on the reused window, and whether a second shared context can be created on the same Android surface.
 - Do not claim this fix works until tested on the S10+.
+
+
+## 2026-12-06 — build #22 device crash symbolized; GLES shader-language mismatch confirmed
+
+User installed build #22 and tested it twice. Both launches crashed. The screen briefly showed grey and remained alive longer than build #21.
+
+### Build #22 identity and device evidence
+
+- Workflow run #22: `47600194515`.
+- Source commit: `0e88cee19b6bd7423c925e63c089ca645ad18a89` (the Android SDL offscreen-context window-reuse fix).
+- APK artifact ID: `15969494213`, name `blender-android-gles-first-test`.
+- Matching debug-symbol artifact ID: `15969693440`, name `blender-android-gles-debug-symbols`.
+- APK's `libblender.so` Build ID: `4fbf88b13024d5a62db096d4d72ecf3ca7b2d426`; verified against the matching symbol artifact.
+- Bugreport: `bugreport-beyond2qltesq-SP1A.210812.016-2026-12-05-20-37-30.zip`.
+- First launch: PID 20449, started 20:37:09, native crash at 20:37:21, uptime about 13 seconds. Persisted tombstone: `FS/data/tombstones/tombstone_24`.
+- Second launch: PID 21109, started 20:37:35, native crash at 20:37:37, uptime about 3 seconds. Its full crash dump is present in dumpstate logcat output.
+- Both crashes are SIGSEGV / SEGV_MAPERR, fault address `0x8`, null pointer dereference, on `SDLThread`.
+- Both launches have identical native backtrace offsets and the same build #22 Build ID. This is a reproducible second-stage failure, not a different random crash.
+
+### Exact symbolized crash path
+
+Using build #22's matching `libblender.so.debug`, the leading frames resolve to:
+
+| Offset | Resolved function / source |
+|---|---|
+| `0x302f228` | `GPU_shader_get_builtin_uniform(Shader*, int)`, `gpu_shader.cc:534`; inlined through `Shader::set_srgb_uniform()` and `GPU_shader_bind()` |
+| `0x35b5158` | `blf_batch_draw()`, `blf_font.cc:325` |
+| `0x35bc52c` | `blf_glyph_draw()`, `blf_glyph.cc:1581` |
+| `0x35b55c8` | `blf_font_draw_ex()`, `blf_font.cc:611` |
+| `0x35b5290` | `blf_font_draw()`, `blf_font.cc:628` |
+| `0x35b3d04` | `BLF_draw()`, `blf.cc:603` |
+
+The crash occurs while Blender flushes/draws its font glyph batch. `blf_batch_draw()` selects the built-in `GPU_SHADER_TEXT` shader, then the GPU bind path attempts to access its shader interface. The null dereference at address `0x8` is consistent with a null shader object reaching `GPU_shader_get_builtin_uniform()`.
+
+### Direct driver evidence: built-in shaders fail to compile
+
+The same bugreport's logcat for both launches shows:
+
+- Blender detects `Vendor: Qualcomm`, `Renderer: Adreno (TM) 640`.
+- Blender explicitly reports: `Experimental OpenGL ES 3.2 context detected. Renderer support is incomplete.`
+- Immediately afterward, the Adreno shader compiler repeatedly reports `ERROR: Invalid #version`.
+- Blender logs shader compilation failures for `gpu_shader_text` vertex and fragment stages, and many other built-in shaders (widget base, uniform color, polyline, image color, node socket, etc.).
+- Compute shaders also report the same invalid-version error.
+
+This establishes the next blocker: the ES 3.2 context is being created, but the shader source/preamble presented to the driver is rejected. The startup text shader is among the failed shaders, and Blender subsequently dereferences the missing shader during font drawing.
+
+This is consistent with the already documented clean-source issue: `source/blender/gpu/opengl/gl_shader.cc` originally hardcodes desktop GLSL `#version 430` preambles. The GLES 3.2 context requires an ES shader-language path (normally GLSL ES `#version 320 es`, with appropriate precision declarations and API-specific syntax/extensions). The exact generated source/version string should be captured or inspected before changing it; do not assume a blanket version substitution alone will fix all desktop GLSL constructs.
+
+### Interpretation
+
+- Build #22's window-reuse change moved startup beyond the previous #21 crash in `WM_system_gpu_context_activate()`; this is strongly supported by the new, entirely different symbolized stack and longer first-launch uptime.
+- Build #22 now reaches Blender's GPU shader initialization/font drawing, but the Adreno compiler rejects the built-in shaders with `Invalid #version`.
+- The new crash is downstream of shader compilation failure. It is not evidence that the S10+ cannot run GLES.
+- The first and second #22 launches reproduce the same shader/font crash path.
+
+### Build #23 status and next work
+
+- Workflow run #23: `47600211403`, source commit `388964b934857cf898c80cf453298e901e00cf38`, was already compiling when this analysis was recorded.
+- #23 contains the #22 SDL window-reuse fix plus improved SDL context failure diagnostics/cleanup. It does NOT contain a shader-language fix, so do not ask the user to spend another test cycle on #23 as though it addresses this new crash. Let the already-running CI job finish and preserve its artifact/symbols for reference.
+- Next source task: inspect the active branch's actual `gl_shader.cc` preamble generation and the runtime shader source logged by Blender; determine why the expected GLES-specific preamble is not reaching the Adreno compiler (or whether another shader-generation route is still emitting desktop GLSL). Verify the relevant commit history/source file in the exact #22 commit.
+- Add a fail-fast guard/report when a required built-in shader fails compilation so Blender reports the actual shader failure rather than crashing later on a null shader.
+- Implement and validate the smallest API-specific shader-generation correction, preserving desktop GL behavior. Then bundle related fixes into one CI build rather than triggering separate hour-long builds for each small commit.
+- Do not claim the app works until a subsequent APK is tested on the S10+.
+
