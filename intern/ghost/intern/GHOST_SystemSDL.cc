@@ -225,6 +225,18 @@ GHOST_IContext *GHOST_SystemSDL::createOffscreenContext(GHOST_GPUSettings gpu_se
       constexpr int context_major = 3;
       constexpr int first_minor = 2;
       constexpr int last_minor = 0;
+
+      /* Android's SDL video backend supports only one native window. Blender's generic
+       * offscreen-context path creates a second hidden window, which fails on Android.
+       * Reuse the current window and create a sharing GL context on it instead. */
+      SDL_Window *offscreen_window = SDL_GL_GetCurrentWindow();
+      if (offscreen_window == nullptr) {
+        SDL_LogError(SDL_LOG_CATEGORY_APPLICATION,
+                     "GHOST: Cannot create Android offscreen GL context: no current SDL window "
+                     "(%s)",
+                     SDL_GetError());
+        return nullptr;
+      }
 #else
       constexpr int context_profile = 0; /* Desktop OpenGL. */
       constexpr int context_major = 4;
@@ -234,7 +246,11 @@ GHOST_IContext *GHOST_SystemSDL::createOffscreenContext(GHOST_GPUSettings gpu_se
       for (int minor = first_minor; minor >= last_minor; --minor) {
         GHOST_Context *context = new GHOST_ContextSDL(
             context_params_offscreen,
+#if defined(__ANDROID__)
+            offscreen_window,
+#else
             nullptr,
+#endif
             context_profile,
             context_major,
             minor,
@@ -244,6 +260,12 @@ GHOST_IContext *GHOST_SystemSDL::createOffscreenContext(GHOST_GPUSettings gpu_se
         if (context->initializeDrawingContext()) {
           return context;
         }
+#if defined(__ANDROID__)
+        SDL_LogError(SDL_LOG_CATEGORY_APPLICATION,
+                     "GHOST: Failed to create Android GLES 3.%d offscreen context: %s",
+                     minor,
+                     SDL_GetError());
+#endif
         delete context;
       }
       return nullptr;
