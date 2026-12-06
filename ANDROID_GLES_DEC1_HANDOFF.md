@@ -751,3 +751,25 @@ The grouped compatibility patch was committed as `fd9b6d6babb413a9e18a92a27172c0
   - This handoff was updated with the exact #25 diagnosis and patch/build status.
 - These are source-level compatibility corrections based on the actual #25 Adreno compiler errors. They have not yet been validated by CI or on the phone.
 - Next: monitor #26; if it builds, verify APK and matching debug symbols, then send the APK to the user for device testing.
+
+
+### Build #26 — CI completed successfully; APK ready for device test
+
+- Workflow run #26: `47626493612`, conclusion `success` (completed 2026-12-06 09:41 UTC).
+- Source commit: `fd9b6d6babb413a9e18a92a27172c09848553876`.
+- APK artifact:
+  - ID: `15980379152`
+  - Name: `blender-android-gles-first-test`
+  - Size: 316,882,086 bytes
+  - SHA-256: `7a778d3c54d81c63cca4b1c2e9b12820e37031634ae9db6a9bbc196f2afee406`
+  - Expires: 2026-12-20
+  - URL: https://github.com/JamesHarris92/Blender-S10-Fork/actions/runs/47626493612/artifacts/15980379152
+- Matching debug-symbol artifact:
+  - ID: `15980608510`
+  - Name: `blender-android-gles-debug-symbols`
+  - Size: 440,466,573 bytes
+  - SHA-256: `182ae16bcb377b0990b16f612579050b9b81651bd406d525523c42738af3a017`
+  - Expires: 2026-12-20
+  - URL: https://github.com/JamesHarris92/Blender-S10-Fork/actions/runs/47626493612/artifacts/15980608510
+- CI build and artifact uploads succeeded. This does not establish that the app launches on the S10+.
+- Next: user installs/tests this APK. If it crashes, collect a fresh bugreport using the same two-launch procedure and symbolize only with artifact `15980608510`. If it launches, perform a basic Workbench smoke test before claiming the first test milestone.
