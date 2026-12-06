@@ -57,11 +57,11 @@ float2 line_thresholds(float width)
   out_pos = srt.ModelViewProjectionMatrix * float4(v_in.pos, 0.0f, 1.0f);
 
   /* Align to pixel grid if the viewport size is known. */
-  if (srt.ViewportSize.x > 0) {
+  if (srt.ViewportSize.x > 0.0f) {
     float2 scale = srt.ViewportSize * 0.5f;
-    float2 px_pos = (out_pos.xy + 1) * scale;
+    float2 px_pos = (out_pos.xy + 1.0f) * scale;
     float2 adj_pos = round(px_pos - 0.5f) + 0.5f;
-    out_pos.xy = adj_pos / scale - 1;
+    out_pos.xy = adj_pos / scale - 1.0f;
   }
 
   /* Pass through parameters. */
@@ -77,7 +77,7 @@ float2 line_thresholds(float width)
   }
 
   /* Size-dependent line thickness. */
-  float half_width = (0.06f + (v_in.size - 10) * 0.04f);
+  float half_width = (0.06f + (v_in.size - 10.0f) * 0.04f);
   float line_width = half_width + line_falloff;
 
   /* Outline thresholds. */
@@ -89,7 +89,7 @@ float2 line_thresholds(float width)
   /* Extend the primitive size by half line width on either side; odd for symmetry. */
   float ext_radius = round(0.5f * v_in.size) + v_out.thresholds.x;
 
-  out_pt_size = ceil(ext_radius + v_out.thresholds.y) * 2 + 1;
+  out_pt_size = ceil(ext_radius + v_out.thresholds.y) * 2.0f + 1.0f;
 
   /* Diamond radius. */
   v_out.radii[0] = ext_radius * diagonal_scale;
@@ -136,13 +136,13 @@ float2 line_thresholds(float width)
     outline_dist = max(outline_dist, absPos.x - v_out.radii[2]);
   }
 
-  float alpha = 1 - smoothstep(v_out.thresholds[0], v_out.thresholds[1], abs(outline_dist));
+  float alpha = 1.0f - smoothstep(v_out.thresholds[0], v_out.thresholds[1], abs(outline_dist));
 
   /* Inside the outline. */
-  if (outline_dist < 0) {
+  if (outline_dist < 0.0f) {
     /* Middle dot */
     if (flag_test(v_out.finalFlags, GPU_KEYFRAME_SHAPE_INNER_DOT)) {
-      alpha = max(alpha, 1 - smoothstep(v_out.thresholds[2], v_out.thresholds[3], length(absPos)));
+      alpha = max(alpha, 1.0f - smoothstep(v_out.thresholds[2], v_out.thresholds[3], length(absPos)));
     }
 
     /* Up and down arrow-like shading. */

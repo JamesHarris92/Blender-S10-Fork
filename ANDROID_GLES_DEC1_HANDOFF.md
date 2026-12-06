@@ -773,3 +773,46 @@ The grouped compatibility patch was committed as `fd9b6d6babb413a9e18a92a27172c0
   - URL: https://github.com/JamesHarris92/Blender-S10-Fork/actions/runs/47626493612/artifacts/15980608510
 - CI build and artifact uploads succeeded. This does not establish that the app launches on the S10+.
 - Next: user installs/tests this APK. If it crashes, collect a fresh bugreport using the same two-launch procedure and symbolize only with artifact `15980608510`. If it launches, perform a basic Workbench smoke test before claiming the first test milestone.
+
+
+## 2026-12-06 — Build #26 device crash symbolized; next GLES shader errors identified
+
+User tested build #26 (workflow run `47626493612`) and supplied fresh bugreport:
+`bugreport-beyond2qltesq-SP1A.210812.016-2026-12-06-02-01-10.zip`.
+
+### Confirmed #26 crash and exact symbol match
+
+- Newest Blender tombstone: `FS/data/tombstones/tombstone_31`, timestamp 2026-12-06 02:00:59.933 -0800, process uptime 14 seconds.
+- Process: `org.blender.blender`, SDLThread; SIGSEGV null-pointer dereference at address `0x0`.
+- Crashing `libblender.so` Build ID: `9ca94582cfa6d8de2d10bf4dba18ffc6b475ecfd`.
+- Downloaded matching #26 debug-symbol artifact `15980608510`; symbolized against its `libblender.so.debug` (exact Build ID match).
+- Symbolized stack:
+  - `GPU_shader_bind()` — `source/blender/gpu/intern/gpu_shader.cc:393`
+  - `immBindShader()` — `source/blender/gpu/intern/gpu_immediate.cc:59`
+  - `immBindBuiltinProgram()` — `gpu_immediate.cc:66`
+  - `vicon_keytype_draw_wrapper()` — `source/blender/editors/interface/interface_icons.cc:295`
+  - then widget/icon drawing, Action Editor header drawing, offscreen window drawing, and `WM_main_loop_body()`.
+- The requested builtin is `GPU_SHADER_KEYFRAME_SHAPE`. Its shader compilation failed immediately before the crash, so `immBindBuiltinProgram()` passed a null shader into `GPU_shader_bind()`. This is a clear continuation of the prior missing-builtin-shader failure, now specifically the keyframe-shape vertex/fragment shader.
+
+### Exact Adreno errors from #26 launch logs
+
+The bugreport's `dumpstate.txt` contains logs for both test launches:
+
+1. First launch, PID 28121, 2026-12-06 02:00:59: Adreno rejects integer literals mixed with floats in `gpu_shader_keyframe_shape.bsl.hh`:
+   - `ViewportSize.x > 0` (float vs int)
+   - `gl_Position.xy + 1` and `adj_pos / scale - 1` (float vectors vs int)
+   - `v_in.size - 10` (float vs int)
+   - `ceil(...) * 2 + 1` (float vs int)
+   - fragment `1 - smoothstep(...)` and `outline_dist < 0` (float vs int).
+   - Both keyframe-shape vertex and fragment shaders fail compilation; subsequent UI draw calls dereference the missing builtin shader.
+2. Second launch, PID 28508, 2026-12-06 02:01:17: additional errors in `gpu_shader_2D_node_socket`:
+   - Four declarations in `gpu_shader_node_socket.bsl.hh` assign runtime expressions to `const float2` variables.
+   - Adreno reports `assigning non-constant to 'const 2-component vector of float'` at generated GLSL lines 1261, 1263, 1272, and 1274, mapping to `rect_corner` and `mirrored_uv` in the VOLUME_GRID and LIST socket branches.
+
+### Next grouped patch
+
+Prepare one build with the directly evidenced fixes:
+- In `gpu_shader_keyframe_shape.bsl.hh`, use floating-point literals (`0.0f`, `1.0f`, `2.0f`, `10.0f`) for the diagnosed float comparisons and arithmetic.
+- In `gpu_shader_node_socket.bsl.hh`, remove the `const` qualifier from the two runtime-derived `float2` locals (`rect_corner` and `mirrored_uv`) in both branches.
+- Keep all changes scoped to these built-in shader sources; no desktop/Vulkan branch changes.
+- CI should trigger on this branch for `source/blender/gpu/**`. Verify successful APK + matching symbols before asking for the next device test. Do not claim fixed until device launch is confirmed.
