@@ -1046,15 +1046,15 @@ static StringRefNull glsl_patch_vertex_get()
   if (!epoxy_is_desktop_gl()) {
     static std::string gles_patch = []() {
       std::stringstream ss;
-      ss << "#version 320 es\\n";
-      ss << "precision highp float;\\n";
-      ss << "precision highp int;\\n";
+      ss << "#version 320 es\n";
+      ss << "precision highp float;\n";
+      ss << "precision highp int;\n";
       /* GLES has no core shader BaseInstance builtin. Keep shader-side base instance at zero
        * until the draw path supplies a semantically correct GLES adapter. */
-      ss << "#define gpu_BaseInstance 0\\n";
-      ss << "#define gpu_InstanceIndex gl_InstanceID\\n";
-      ss << "#define gpu_Array(_type) _type[]\\n";
-      ss << "#define GPU_VERTEX_SHADER\\n";
+      ss << "#define gpu_BaseInstance 0\n";
+      ss << "#define gpu_InstanceIndex gl_InstanceID\n";
+      ss << "#define gpu_Array(_type) _type[]\n";
+      ss << "#define GPU_VERTEX_SHADER\n";
       shader::GeneratedSource extensions{"gpu_shader_glsl_extension.glsl", {}, ss.str()};
       shader::GeneratedSourceList sources{extensions};
       return fmt::to_string(fmt::join(
@@ -1112,11 +1112,11 @@ static StringRefNull glsl_patch_geometry_get()
   if (!epoxy_is_desktop_gl()) {
     static std::string gles_patch = []() {
       std::stringstream ss;
-      ss << "#version 320 es\\n";
-      ss << "precision highp float;\\n";
-      ss << "precision highp int;\\n";
-      ss << "#define gpu_Array(_type) _type[]\\n";
-      ss << "#define GPU_GEOMETRY_SHADER\\n";
+      ss << "#version 320 es\n";
+      ss << "precision highp float;\n";
+      ss << "precision highp int;\n";
+      ss << "#define gpu_Array(_type) _type[]\n";
+      ss << "#define GPU_GEOMETRY_SHADER\n";
       shader::GeneratedSource extensions{"gpu_shader_glsl_extension.glsl", {}, ss.str()};
       shader::GeneratedSourceList sources{extensions};
       return fmt::to_string(fmt::join(
@@ -1154,15 +1154,15 @@ static StringRefNull glsl_patch_fragment_get()
   if (!epoxy_is_desktop_gl()) {
     static std::string gles_patch = []() {
       std::stringstream ss;
-      ss << "#version 320 es\\n";
-      ss << "precision highp float;\\n";
-      ss << "precision highp int;\\n";
+      ss << "#version 320 es\n";
+      ss << "precision highp float;\n";
+      ss << "precision highp int;\n";
       if (GLContext::derivative_control_support) {
-        ss << "#extension GL_OES_derivative_control : enable\\n";
-        ss << "#define GPU_ARB_derivative_control\\n";
+        ss << "#extension GL_OES_derivative_control : enable\n";
+        ss << "#define GPU_ARB_derivative_control\n";
       }
-      ss << "#define gpu_Array(_type) _type[]\\n";
-      ss << "#define GPU_FRAGMENT_SHADER\\n";
+      ss << "#define gpu_Array(_type) _type[]\n";
+      ss << "#define GPU_FRAGMENT_SHADER\n";
       shader::GeneratedSource extensions{"gpu_shader_glsl_extension.glsl", {}, ss.str()};
       shader::GeneratedSourceList sources{extensions};
       return fmt::to_string(fmt::join(
@@ -1211,11 +1211,11 @@ static StringRefNull glsl_patch_compute_get()
   if (!epoxy_is_desktop_gl()) {
     static std::string gles_patch = []() {
       std::stringstream ss;
-      ss << "#version 320 es\\n";
-      ss << "precision highp float;\\n";
-      ss << "precision highp int;\\n";
-      ss << "#define gpu_Array(_type) _type[]\\n";
-      ss << "#define GPU_COMPUTE_SHADER\\n";
+      ss << "#version 320 es\n";
+      ss << "precision highp float;\n";
+      ss << "precision highp int;\n";
+      ss << "#define gpu_Array(_type) _type[]\n";
+      ss << "#define GPU_COMPUTE_SHADER\n";
       shader::GeneratedSource extensions{"gpu_shader_glsl_extension.glsl", {}, ss.str()};
       shader::GeneratedSourceList sources{extensions};
       return fmt::to_string(fmt::join(
