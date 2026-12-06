@@ -696,3 +696,43 @@ After symbolizing both #24 crashes, changed only the Android startup subdivision
 - Build #25 triggered by the workflow-path adjustment: run `47617625046`, source commit `f909805cba15c6bf3a78909769c31663a75a6e92` (includes code fix commit `710f0952e06a901f7d069d9c740270e7c167f525`). At time of this note it is queued; no APK or build result yet.
 - Updated workflow path filters to include `source/blender/windowmanager/**`, so future window-manager startup compatibility fixes automatically trigger this CI workflow.
 - Run URL: https://github.com/JamesHarris92/Blender-S10-Fork/actions/runs/47617625046
+
+
+## 2026-12-06 — Build #25 device crash and GLES shader errors identified
+
+User tested build #25 from workflow run `47617625046` and supplied fresh bugreport:
+`bugreport-beyond2qltesq-SP1A.210812.016-2026-12-06-00-00-59.zip`.
+
+### Confirmed crash and exact symbol match
+
+- Newest Blender crash: `FS/data/tombstones/tombstone_29`, timestamp 2026-12-06 00:00:45.860, process uptime 15 seconds.
+- Process: `org.blender.blender`, SDLThread; SIGSEGV null-pointer dereference at address `0x8`.
+- Crashing library Build ID: `c47d10f4f8d1242fac42943c4eb3efc724d8e798`.
+- Downloaded the matching #25 debug-symbol artifact `15976764559`; its `libblender.so.debug` Build ID is exactly `c47d10f4f8d1242fac42943c4eb3efc724d8e798`. Symbolization is therefore against the exact tested #25 binary.
+- Symbolized Blender stack:
+  - `GPU_shader_get_builtin_uniform()` — `source/blender/gpu/intern/gpu_shader.cc:534`
+  - `Shader::set_srgb_uniform()` — `gpu_shader.cc:765`
+  - `GPU_shader_bind()` — `gpu_shader.cc:405`
+  - `blf_batch_draw()` — `source/blender/blenfont/intern/blf_font.cc:325`
+  - then glyph drawing, interface widget text, region drawing, and the main window loop.
+- The null pointer is a missing built-in shader used during font/UI drawing. This is not the subdivision compute-shader path. The #25 subdivision workaround did not solve startup; it allowed investigation to reach this distinct UI shader failure.
+
+### Actual Adreno compiler errors captured during both #25 launches
+
+The report contains Blender and Adreno logs for process PID 13209 at 00:00:38 and a second process PID 13964 at 00:01:05. Both show the GLES 3.2 context and the same families of shader compile failures. The second launch's compile errors were captured before a second tombstone appeared in the report.
+
+The old `Invalid #version` message does not appear in the #25 launch logs. The corrected `#version 320 es` preamble is now getting through; the current failures are GLSL ES compatibility issues:
+
+1. **Desktop-only depth declaration emitted into GLES fragment shaders.** Adreno reports `depth_unchanged` is not a legal layout qualifier and `gl_FragDepth` is a reserved built-in name. The generated declaration comes from `GLShader::fragment_interface_declare()` in `source/blender/gpu/opengl/gl_shader.cc`, which unconditionally emits `layout(depth_unchanged) out float gl_FragDepth;`.
+2. **Signed/unsigned integer mismatches in built-in BSL shaders.** `gpu_shader_text.bsl.hh` compares unsigned `shadow_type` / `num_channels` values against signed integer literals. `gpu_shader_polyline.bsl.hh` adds signed integer literals to unsigned indices returned by `gpu_attr_load_index()`. Adreno rejects these operations.
+3. **Local array initializer syntax rejected by the GLES compiler.** Logs point to brace-initialized local arrays in `gpu_shader_text.bsl.hh` (blur weight tables) and `gpu_shader_widget_base.bsl.hh` (arrow/point coordinate tables). The compiler reports syntax errors at the initializer braces.
+
+### Next compatibility patch prepared
+
+The next patch is deliberately grouped before a single CI run:
+- Emit the `layout(depth_*) out float gl_FragDepth` declaration only for desktop OpenGL. GLES already provides `gl_FragDepth` as a built-in.
+- Use unsigned integer literals where BSL shader values and index expressions are unsigned.
+- Replace the affected local brace-initialized arrays with explicit element assignments, avoiding the syntax rejected by the Adreno GLES compiler.
+- Preserve desktop behavior; the changes are scoped to the affected shader generation and source expressions.
+
+These changes still need to be committed, built, and tested. Do not claim launch success until the next APK is tested on the S10+.

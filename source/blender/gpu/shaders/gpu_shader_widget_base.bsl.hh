@@ -125,16 +125,28 @@ struct [[host_shared]] Widget {
     float size = (tria2) ? -tria2_size : tria1_size;
     float2 center = (tria2) ? tria2_center : tria1_center;
 
-    float2 arrow_pos[] = {
-        float2(0.0f, 0.6f), float2(0.6f, 0.0f), float2(-0.6f, 0.0f), float2(0.0f, -0.6f)};
+        float2 arrow_pos[4];
+    arrow_pos[0] = float2(0.0f, 0.6f);
+    arrow_pos[1] = float2(0.6f, 0.0f);
+    arrow_pos[2] = float2(-0.6f, 0.0f);
+    arrow_pos[3] = float2(0.0f, -0.6f);
     /* Rotated uv space by 45deg and mirrored. */
-    float2 arrow_uvs[] = {
-        float2(0.0f, 0.85f), float2(0.85f, 0.85f), float2(0.0f, 0.0f), float2(0.0f, 0.85f)};
+        float2 arrow_uvs[4];
+    arrow_uvs[0] = float2(0.0f, 0.85f);
+    arrow_uvs[1] = float2(0.85f, 0.85f);
+    arrow_uvs[2] = float2(0.0f, 0.0f);
+    arrow_uvs[3] = float2(0.0f, 0.85f);
 
-    float2 point_pos[] = {
-        float2(-1.0f, -1.0f), float2(-1.0f, 1.0f), float2(1.0f, -1.0f), float2(1.0f, 1.0f)};
-    float2 point_uvs[] = {
-        float2(0.0f, 0.0f), float2(0.0f, 1.0f), float2(1.0f, 0.0f), float2(1.0f, 1.0f)};
+        float2 point_pos[4];
+    point_pos[0] = float2(-1.0f, -1.0f);
+    point_pos[1] = float2(-1.0f, 1.0f);
+    point_pos[2] = float2(1.0f, -1.0f);
+    point_pos[3] = float2(1.0f, 1.0f);
+        float2 point_uvs[4];
+    point_uvs[0] = float2(0.0f, 0.0f);
+    point_uvs[1] = float2(0.0f, 1.0f);
+    point_uvs[2] = float2(1.0f, 0.0f);
+    point_uvs[3] = float2(1.0f, 1.0f);
 
     /* We reuse the SDF round-box rendering of widget to render the tria shapes.
      * This means we do clever tricks to position the rectangle the way we want using

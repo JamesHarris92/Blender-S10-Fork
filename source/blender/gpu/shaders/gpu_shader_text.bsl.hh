@@ -110,7 +110,7 @@ struct VertOut {
 
   /* Depending on shadow outline / blur level, we might need to expand the quad. */
   uint shadow_type = v_out.glyph_flags & 0xFu;
-  int interp_size = shadow_type > 4 ? 2 : (shadow_type > 0 ? 1 : 0);
+  int interp_size = shadow_type > 4u ? 2 : (shadow_type > 0u ? 1 : 0);
 
   /* Quad expansion using instanced rendering. */
   float x = float(vert_id % 2);
@@ -143,7 +143,7 @@ struct FragOut {
   uint shadow_type = v_out.glyph_flags & 0xFu;
 
   /* Colored glyphs: do not do filtering or blurring. */
-  if (num_channels == 4) {
+  if (num_channels == 4u) {
     frag_out.color = srt.sample_glyph_rgba(v_out.glyph_dim, v_out.glyph_offset, uv_base).rgba;
     frag_out.color.a *= v_out.color_flat.a;
     return;
@@ -153,7 +153,7 @@ struct FragOut {
 
   frag_out.color.rgb = v_out.color_flat.rgb;
 
-  if (shadow_type == 0) {
+  if (shadow_type == 0u) {
     /* No blurring: just a bilinear sample. */
     frag_out.color.a = srt.sample_glyph_bilinear(
         v_out.glyph_dim, v_out.glyph_offset, bilin_f, uv_base);
@@ -167,7 +167,7 @@ struct FragOut {
     int2 texel = int2(floor(uv_base)) - 1;
     int frag_offset = v_out.glyph_offset + texel.y * v_out.glyph_dim.x + texel.x;
 
-    if (shadow_type == 6) {
+    if (shadow_type == 6u) {
       /* 3x3 outline by dilation */
 
       float maxval = 0.0f;
@@ -192,16 +192,27 @@ struct FragOut {
       }
       frag_out.color.a = maxval;
     }
-    else if (shadow_type <= 4) {
+    else if (shadow_type <= 4u) {
       /* 3x3 blur */
 
       /* clang-format off */
-      const float weights3x3[16] =  {
-        1.0f, 2.0f, 1.0f, 0.0f,
-        2.0f, 4.0f, 2.0f, 0.0f,
-        1.0f, 2.0f, 1.0f, 0.0f,
-        0.0f, 0.0f, 0.0f, 0.0f
-      };
+      float weights3x3[16];
+      weights3x3[0] = 1.0f;
+      weights3x3[1] = 2.0f;
+      weights3x3[2] = 1.0f;
+      weights3x3[3] = 0.0f;
+      weights3x3[4] = 2.0f;
+      weights3x3[5] = 4.0f;
+      weights3x3[6] = 2.0f;
+      weights3x3[7] = 0.0f;
+      weights3x3[8] = 1.0f;
+      weights3x3[9] = 2.0f;
+      weights3x3[10] = 1.0f;
+      weights3x3[11] = 0.0f;
+      weights3x3[12] = 0.0f;
+      weights3x3[13] = 0.0f;
+      weights3x3[14] = 0.0f;
+      weights3x3[15] = 0.0f;
       /* clang-format on */
 
       float sum = 0.0f;
@@ -232,14 +243,43 @@ struct FragOut {
       /* 5x5 blur */
 
       /* clang-format off */
-      const float weights5x5[36] = {
-        1.0f, 2.0f, 2.0f, 2.0f, 1.0f, 0.0f,
-        2.0f, 5.0f, 6.0f, 5.0f, 2.0f, 0.0f,
-        2.0f, 6.0f, 8.0f, 6.0f, 2.0f, 0.0f,
-        2.0f, 5.0f, 6.0f, 5.0f, 2.0f, 0.0f,
-        1.0f, 2.0f, 2.0f, 2.0f, 1.0f, 0.0f,
-        0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f
-      };
+      float weights5x5[36];
+      weights5x5[0] = 1.0f;
+      weights5x5[1] = 2.0f;
+      weights5x5[2] = 2.0f;
+      weights5x5[3] = 2.0f;
+      weights5x5[4] = 1.0f;
+      weights5x5[5] = 0.0f;
+      weights5x5[6] = 2.0f;
+      weights5x5[7] = 5.0f;
+      weights5x5[8] = 6.0f;
+      weights5x5[9] = 5.0f;
+      weights5x5[10] = 2.0f;
+      weights5x5[11] = 0.0f;
+      weights5x5[12] = 2.0f;
+      weights5x5[13] = 6.0f;
+      weights5x5[14] = 8.0f;
+      weights5x5[15] = 6.0f;
+      weights5x5[16] = 2.0f;
+      weights5x5[17] = 0.0f;
+      weights5x5[18] = 2.0f;
+      weights5x5[19] = 5.0f;
+      weights5x5[20] = 6.0f;
+      weights5x5[21] = 5.0f;
+      weights5x5[22] = 2.0f;
+      weights5x5[23] = 0.0f;
+      weights5x5[24] = 1.0f;
+      weights5x5[25] = 2.0f;
+      weights5x5[26] = 2.0f;
+      weights5x5[27] = 2.0f;
+      weights5x5[28] = 1.0f;
+      weights5x5[29] = 0.0f;
+      weights5x5[30] = 0.0f;
+      weights5x5[31] = 0.0f;
+      weights5x5[32] = 0.0f;
+      weights5x5[33] = 0.0f;
+      weights5x5[34] = 0.0f;
+      weights5x5[35] = 0.0f;
       /* clang-format on */
 
       float sum = 0.0f;

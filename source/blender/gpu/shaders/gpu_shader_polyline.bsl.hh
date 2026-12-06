@@ -81,12 +81,12 @@ struct Resources {
     VertIn vert_in;
     vert_in.ls_P = float3(0.0f, 0.0f, 0.0f);
     /* Need to support 1, 2 and 3 dimensional input (sigh). */
-    vert_in.ls_P.x = pos[gpu_attr_load_index(v_i, gpu_attr_0) + 0 + ofs];
+    vert_in.ls_P.x = pos[gpu_attr_load_index(v_i, gpu_attr_0) + 0u + ofs];
     if (gpu_attr_0_len >= 2) {
-      vert_in.ls_P.y = pos[gpu_attr_load_index(v_i, gpu_attr_0) + 1 + ofs];
+      vert_in.ls_P.y = pos[gpu_attr_load_index(v_i, gpu_attr_0) + 1u + ofs];
     }
     if (gpu_attr_0_len >= 3) {
-      vert_in.ls_P.z = pos[gpu_attr_load_index(v_i, gpu_attr_0) + 2 + ofs];
+      vert_in.ls_P.z = pos[gpu_attr_load_index(v_i, gpu_attr_0) + 2u + ofs];
     }
 
     if (gpu_attr_0_fetch_int) {
@@ -96,19 +96,19 @@ struct Resources {
     vert_in.final_color = float4(0.0f, 0.0f, 0.0f, 1.0f);
     if (!consts.use_color_uniform) [[static_branch]] {
       /* Need to support 1, 2, 3 and 4 dimensional input (sigh). */
-      vert_in.final_color.x = color[gpu_attr_load_index(v_i, gpu_attr_1) + 0 + ofs];
+      vert_in.final_color.x = color[gpu_attr_load_index(v_i, gpu_attr_1) + 0u + ofs];
       if (gpu_attr_1_fetch_unorm8) {
         vert_in.final_color = unpackUnorm4x8(floatBitsToUint(vert_in.final_color.x));
       }
       else {
         if (gpu_attr_1_len >= 2) {
-          vert_in.final_color.y = color[gpu_attr_load_index(v_i, gpu_attr_1) + 1 + ofs];
+          vert_in.final_color.y = color[gpu_attr_load_index(v_i, gpu_attr_1) + 1u + ofs];
         }
         if (gpu_attr_1_len >= 3) {
-          vert_in.final_color.z = color[gpu_attr_load_index(v_i, gpu_attr_1) + 2 + ofs];
+          vert_in.final_color.z = color[gpu_attr_load_index(v_i, gpu_attr_1) + 2u + ofs];
         }
         if (gpu_attr_1_len >= 4) {
-          vert_in.final_color.w = color[gpu_attr_load_index(v_i, gpu_attr_1) + 3 + ofs];
+          vert_in.final_color.w = color[gpu_attr_load_index(v_i, gpu_attr_1) + 3u + ofs];
         }
       }
     }
