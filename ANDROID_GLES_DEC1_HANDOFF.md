@@ -483,3 +483,53 @@ The source commit triggers another CI run. No device retest is requested until a
 - GitHub run: https://github.com/JamesHarris92/Blender-S10-Fork/actions/runs/47575433830
 - APK artifact: https://github.com/JamesHarris92/Blender-S10-Fork/actions/runs/47575433830/artifacts/15963710256
 - Debug-symbol artifact: https://github.com/JamesHarris92/Blender-S10-Fork/actions/runs/47575433830/artifacts/15962689959
+
+
+## 2026-12-05 — build #21 crash symbolized; Android offscreen-window fix committed
+
+User supplied a second bugreport:
+`bugreport-beyond2qltesq-SP1A.210812.016-2026-12-05-18-41-56.zip`.
+
+### New device evidence
+
+- New tombstones: `FS/data/tombstones/tombstone_22` and `tombstone_23`.
+- Both occurred on the S10+ (Android 12), process `org.blender.blender`, thread `SDLThread`.
+- Both are SIGSEGV / SEGV_MAPERR, fault address `0x0`, process uptime 2 seconds.
+- Both have identical backtrace offsets and matching `libblender.so` Build ID `2cf542d6601845632a81ba761a4a152e1d1fb8cd`, exactly matching build #21's debug symbols.
+- Crash times: 18:41:41 and 18:42:02 local time.
+- This confirms the failure is repeatable and these symbols are valid for both captures.
+
+### Exact symbolized call chain
+
+Using build #21's matching `libblender.so.debug`:
+
+| Offset | Resolved function / source |
+|---|---|
+| `0x356b178` | `blender::WM_system_gpu_context_activate(GHOST_IContext*)`, `wm_window.cc:3769` |
+| `0x37261e0` | `blender::ContextShared::ContextShared()`, `draw_gpu_context.cc:127` |
+| `0x3536cd0` | `blender::DRW_gpu_context_create()`, `draw_gpu_context.cc:203` |
+| `0x23f73b4` | `blender::WM_init_gpu_offscreen()`, `wm_init_exit.cc:186` |
+| `0x23fd85c` | `SDL_main`, `creator_android.cc:91` (inlined `creator_main` startup) |
+
+Source trace:
+- `ContextShared::ContextShared()` calls `WM_system_gpu_context_create()`, then immediately activates its result.
+- `WM_system_gpu_context_create()` calls `g_system->createOffscreenContext(gpu_settings)`.
+- SDL's `GHOST_SystemSDL::createOffscreenContext()` previously constructed `GHOST_ContextSDL` with a null window.
+- `GHOST_ContextSDL::initializeDrawingContext()` then attempted to create a second hidden SDL window named `Offscreen Context Windows`.
+- SDL Android explicitly reports `Android only supports one window`; the earlier tombstone register memory contained this message and `Invalid window`.
+- Therefore the strongest root-cause finding is that Blender's generic offscreen-context path tries to create a second SDL window on Android. The failed offscreen context returns null, then Blender dereferences it at `WM_system_gpu_context_activate()`.
+
+### Fixes committed on active branch
+
+1. Commit `0e88cee19b6bd7423c925e63c089ca645ad18a89` — `GHOST_SystemSDL::createOffscreenContext()` now obtains `SDL_GL_GetCurrentWindow()` on Android and uses the existing application window for the offscreen shared context. If no current window exists, it logs a clear SDL error and returns null. Non-Android retains the existing hidden-window behavior.
+2. Commit `388964b934857cf898c80cf453298e901e00cf38` — `GHOST_ContextSDL::initializeDrawingContext()` now logs hidden-window/context creation failures and correctly returns failure if `SDL_GL_MakeCurrent()` fails (previous code accidentally overwrote the failure with success). Destructor now also cleans up a hidden window if context creation failed.
+
+### Validation status and next actions
+
+- The two new tombstones are fully symbolized and conclusively place the crash in offscreen GPU-context activation.
+- The single-window offscreen-context explanation is strongly supported by both source control flow and SDL's captured diagnostic string; it is the root-cause target, not yet device-verified.
+- The two source commits above are pushed to `android-gles-dec1`.
+- A CI build should be triggered by these source changes. Inspect the newest workflow run and verify compile, APK packaging, DEX/manifest/native libraries, and matching debug symbols before asking the user to install.
+- If the build succeeds, provide the GitHub Actions artifact link (not a sandbox link; sandbox downloads failed previously). The user should install the new APK over the previous test build and report startup behavior.
+- If it still fails, collect the new tombstone and symbolize against that exact build's debug-symbol artifact. In particular, check whether the failure moved past `WM_system_gpu_context_activate()`, whether the offscreen context is current on the reused window, and whether a second shared context can be created on the same Android surface.
+- Do not claim this fix works until tested on the S10+.
