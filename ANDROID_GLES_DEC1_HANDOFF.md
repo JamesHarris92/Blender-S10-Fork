@@ -974,3 +974,20 @@ Build #30 must still complete CI, pass APK static checks, and be tested on the S
 - CI workflow run: `47713709448`, run number `32`, head commit `4f95916b31749bc09c75cd6f544dd2986dfac8cb`; status was `pending` when recorded.
 - Run URL: https://github.com/JamesHarris92/Blender-S10-Fork/actions/runs/47713709448
 - No APK or device validation exists for this patch yet. Wait for CI completion, inspect the APK and matching symbols, then ask for a phone test.
+
+
+## Build #32 device result — 2026-12-06
+
+- Workflow run #32: https://github.com/JamesHarris92/Blender-S10-Fork/actions/runs/47713709448
+- Source commit: `4f95916b31749bc09c75cd6f544dd2986dfac8cb`.
+- APK artifact ID: `16018246042`; artifact SHA-256: `20b7a294c0a72a880cc714ae7464cc99f1aefbfa3e3be3cfb904b3a5784b70dc`.
+- Matching debug-symbol artifact ID: `16018082460`.
+- Independently downloaded #32 APK and extracted `lib/arm64-v8a/libblender.so`; its GNU Build ID is `c0ba5f229fedfde671fd3825674e6af73c39e9e3`. Matching debug-symbol library has the same Build ID.
+- User confirmed they deliberately downloaded and tested the #32 APK.
+- Fresh bugreport: `bugreport-beyond2qltesq-SP1A.210812.016-2026-12-06-17-06-20.zip`.
+- The bugreport's retained tombstones are historical and top out at 2026-12-06 14:53:51; those tombstones contain Build ID `a58fb683...` (#29). Do not misattribute them to #32.
+- The current bugreport's system log shows a fresh Blender launch at 17:06:37 (PID 11709, app UID 11063) and process death at 17:06:40. Zygote reports process exit due to signal 6 (SIGABRT).
+- Immediately before process death, Blender logs: `No provider of glTexStorage1D found. Requires one of: Desktop OpenGL 4.2, GL_ARB_texture_storage, GL_EXT_texture_storage`.
+- This is the new #32 failure lead, distinct from the old #29 Adreno compiler SIGSEGV. The current bugreport does not retain a fresh native tombstone/backtrace for the SIGABRT, so exact caller is not yet symbolized.
+- Source trace: `source/blender/gpu/opengl/gl_texture.cc`, `GLTexture::init_internal()`, lines 73–83, unconditionally calls `glTexStorage1D()` when texture dimensions count is 1. GLES 3.2 has no 1D texture storage API. The invocation and intended compatibility strategy must be traced before patching; do not blindly replace all 1D textures without checking texture target/sampler semantics.
+- Next: inspect how Blender represents/uses 1D textures on GLES and whether a specific startup resource triggers this path. Capture an abort stack if possible. Then implement a narrowly scoped GLES-compatible path (or reject unsupported 1D texture creation cleanly) while preserving desktop GL behavior. Keep all changes on `android-gles-dec1`.
