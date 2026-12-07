@@ -1417,7 +1417,7 @@ Reviewed the generated fallback in `source/blender/gpu/opengl/gl_shader.cc` and 
   - `source/blender/draw/intern/draw_command.hh`
   - `source/blender/draw/intern/draw_command.cc`
   - `source/blender/draw/intern/draw_pass.hh`
-- Latest source-fix commit before this handoff update: `7dad96a5782fb2344b0ee985cd21567ce1a54a11`.
+- Latest source-fix commit before this handoff update: `d391e61f3d4a8b42ac389860b64b086d61f21cca` (also guards null input to `GPU_shader_set_parent`).
 - No CI build, APK, or device test has been produced from this temporary branch.
 
 ### Texture-path caution
