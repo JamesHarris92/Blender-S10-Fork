@@ -381,6 +381,10 @@ void GPU_shader_cache_dir_clear_old()
 void GPU_shader_bind(gpu::Shader *gpu_shader,
                      const shader::SpecializationConstants *constants_state)
 {
+  if (gpu_shader == nullptr) {
+    GPU_shader_unbind();
+    return;
+  }
   Shader *shader = gpu_shader;
 
   BLI_assert_msg(constants_state != nullptr || shader->constants->is_empty(),
@@ -446,6 +450,7 @@ gpu::Shader *GPU_shader_get_bound()
 
 const char *GPU_shader_get_name(gpu::Shader *shader)
 {
+  return shader == nullptr ? "nullptr" : shader->name_get().c_str();
   return shader->name_get().c_str();
 }
 
@@ -468,6 +473,9 @@ void GPU_shader_set_parent(gpu::Shader *shader, gpu::Shader *parent)
 
 void GPU_shader_warm_cache(gpu::Shader *shader, int limit)
 {
+  if (shader != nullptr) {
+    shader->warm_cache(limit);
+  }
   shader->warm_cache(limit);
 }
 
@@ -479,6 +487,8 @@ void GPU_shader_warm_cache(gpu::Shader *shader, int limit)
 
 const shader::SpecializationConstants &GPU_shader_get_default_constant_state(gpu::Shader *sh)
 {
+  static const shader::SpecializationConstants empty_constants;
+  return sh == nullptr ? empty_constants : *sh->constants;
   return *sh->constants;
 }
 
@@ -517,6 +527,8 @@ void GPU_shader_async_specialization_cancel(AsyncSpecializationHandle &handle)
 
 int GPU_shader_get_uniform(gpu::Shader *shader, const char *name)
 {
+  if (shader == nullptr) return -1;
+
   const ShaderInterface *interface = shader->interface;
   const ShaderInput *uniform = interface->uniform_get(name);
   return uniform ? uniform->location : -1;
@@ -524,6 +536,8 @@ int GPU_shader_get_uniform(gpu::Shader *shader, const char *name)
 
 int GPU_shader_get_constant(gpu::Shader *shader, const char *name)
 {
+  if (shader == nullptr) return -1;
+
   const ShaderInterface *interface = shader->interface;
   const ShaderInput *constant = interface->constant_get(name);
   return constant ? constant->location : -1;
@@ -531,12 +545,16 @@ int GPU_shader_get_constant(gpu::Shader *shader, const char *name)
 
 int GPU_shader_get_builtin_uniform(gpu::Shader *shader, int builtin)
 {
+  if (shader == nullptr) return -1;
+
   const ShaderInterface *interface = shader->interface;
   return interface->uniform_builtin(GPUUniformBuiltin(builtin));
 }
 
 int GPU_shader_get_ssbo_binding(gpu::Shader *shader, const char *name)
 {
+  if (shader == nullptr) return -1;
+
   const ShaderInterface *interface = shader->interface;
   const ShaderInput *ssbo = interface->ssbo_get(name);
   return ssbo ? ssbo->location : -1;
@@ -544,6 +562,8 @@ int GPU_shader_get_ssbo_binding(gpu::Shader *shader, const char *name)
 
 int GPU_shader_get_uniform_block(gpu::Shader *shader, const char *name)
 {
+  if (shader == nullptr) return -1;
+
   const ShaderInterface *interface = shader->interface;
   const ShaderInput *ubo = interface->ubo_get(name);
   return ubo ? ubo->location : -1;
@@ -551,6 +571,8 @@ int GPU_shader_get_uniform_block(gpu::Shader *shader, const char *name)
 
 int GPU_shader_get_ubo_binding(gpu::Shader *shader, const char *name)
 {
+  if (shader == nullptr) return -1;
+
   const ShaderInterface *interface = shader->interface;
   const ShaderInput *ubo = interface->ubo_get(name);
   return ubo ? ubo->binding : -1;
@@ -558,6 +580,8 @@ int GPU_shader_get_ubo_binding(gpu::Shader *shader, const char *name)
 
 int GPU_shader_get_sampler_binding(gpu::Shader *shader, const char *name)
 {
+  if (shader == nullptr) return -1;
+
   const ShaderInterface *interface = shader->interface;
   const ShaderInput *tex = interface->uniform_get(name);
   return tex ? tex->binding : -1;
@@ -565,6 +589,8 @@ int GPU_shader_get_sampler_binding(gpu::Shader *shader, const char *name)
 
 int GPU_shader_get_tlas_binding(gpu::Shader *shader, const char *name)
 {
+  if (shader == nullptr) return -1;
+
   const ShaderInterface *interface = shader->interface;
   const ShaderInput *tlas = interface->tlas_get(name);
   return tlas ? tlas->location : -1;
@@ -572,18 +598,24 @@ int GPU_shader_get_tlas_binding(gpu::Shader *shader, const char *name)
 
 uint GPU_shader_get_attribute_len(const gpu::Shader *shader)
 {
+  if (shader == nullptr) return 0;
+
   const ShaderInterface *interface = shader->interface;
   return interface->valid_bindings_get(interface->inputs_, interface->attr_len_);
 }
 
 uint GPU_shader_get_ssbo_input_len(const gpu::Shader *shader)
 {
+  if (shader == nullptr) return 0;
+
   const ShaderInterface *interface = shader->interface;
   return interface->ssbo_len_;
 }
 
 int GPU_shader_get_attribute(const gpu::Shader *shader, const char *name)
 {
+  if (shader == nullptr) return -1;
+
   const ShaderInterface *interface = shader->interface;
   const ShaderInput *attr = interface->attr_get(name);
   return attr ? attr->location : -1;
@@ -594,6 +626,8 @@ bool GPU_shader_get_attribute_info(const gpu::Shader *shader,
                                    char r_name[256],
                                    int *r_type)
 {
+  if (shader == nullptr) return false;
+
   const ShaderInterface *interface = shader->interface;
 
   const ShaderInput *attr = interface->attr_get(attr_location);
@@ -608,6 +642,8 @@ bool GPU_shader_get_attribute_info(const gpu::Shader *shader,
 
 bool GPU_shader_get_ssbo_input_info(const gpu::Shader *shader, int ssbo_location, char r_name[256])
 {
+  if (shader == nullptr) return false;
+
   const ShaderInterface *interface = shader->interface;
 
   const ShaderInput *ssbo_input = interface->ssbo_get(ssbo_location);
@@ -628,12 +664,16 @@ bool GPU_shader_get_ssbo_input_info(const gpu::Shader *shader, int ssbo_location
 void GPU_shader_uniform_float_ex(
     gpu::Shader *shader, int loc, int len, int array_size, const float *value)
 {
+  if (shader == nullptr) return;
+
   shader->uniform_float(loc, len, array_size, value);
 }
 
 void GPU_shader_uniform_int_ex(
     gpu::Shader *shader, int loc, int len, int array_size, const int *value)
 {
+  if (shader == nullptr) return;
+
   shader->uniform_int(loc, len, array_size, value);
 }
 
