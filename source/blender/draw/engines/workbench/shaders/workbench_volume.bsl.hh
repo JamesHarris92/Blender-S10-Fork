@@ -73,7 +73,7 @@ struct Smoke {
   [[resource_table]] draw::Model model;
 
   [[sampler(2)]] const sampler3D flame_tx;
-  [[sampler(3)]] const sampler1D flame_color_tx;
+  [[sampler(3)]] const sampler2D flame_color_tx;
 };
 
 /* Volume Objects. */
@@ -84,7 +84,7 @@ struct Volume {
 
 struct ColorBand {
   [[sampler(4)]] const usampler3D flag_tx;
-  [[sampler(5)]] const sampler1D transfer_tx;
+  [[sampler(5)]] const sampler2D transfer_tx;
 
   [[push_constant]] const bool show_phi;
   [[push_constant]] const bool show_flags;
@@ -225,7 +225,7 @@ void volume_properties([[resource_table]] Resources &srt,
     }
     else {
       float val = srt.sample_volume_texture(srt.density_tx, co).r * color_band.grid_scale;
-      tval = texture(color_band.transfer_tx, val);
+      tval = texture(color_band.transfer_tx, float2(val, 0.5f));
     }
     tval *= srt.density_fac;
     tval.rgb = pow(tval.rgb, float3(2.2f));
@@ -247,7 +247,7 @@ void volume_properties([[resource_table]] Resources &srt,
     if (srt.consts.is_legacy_smoke) [[static_branch]] {
       [[resource_table]] Smoke &smoke = srt.smoke;
       float flame = srt.sample_volume_texture(smoke.flame_tx, co).r;
-      float4 emission = texture(smoke.flame_color_tx, flame);
+      float4 emission = texture(smoke.flame_color_tx, float2(flame, 0.5f));
       /* 800 is arbitrary and here to mimic old viewport. TODO: make it a parameter. */
       scattering += emission.rgb * emission.a * 800.0f;
     }
