@@ -112,7 +112,7 @@ VERTEX_IN(0, float, weight)
 VERTEX_IN(1, float3, pos)
 VERTEX_IN(2, float3, nor)
 VERTEX_OUT(overlay_paint_weight_iface)
-SAMPLER(0, sampler1D, colorramp)
+SAMPLER(0, sampler2D, colorramp)
 PUSH_CONSTANT(float, opacity)      /* `1.0f` by default. */
 PUSH_CONSTANT(bool, draw_contours) /* `false` by default. */
 FRAGMENT_OUT(0, float4, frag_color)
