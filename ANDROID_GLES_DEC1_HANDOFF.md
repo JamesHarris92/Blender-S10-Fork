@@ -1166,3 +1166,67 @@ These paths exist in Blender and should be compared against this branch before c
   6. Preserve desktop GL behavior and the separate Vulkan branch.
 - Before triggering CI, review the complete grouped diff for coordinate/layer/mipmap/update/copy consistency. Then build once and use the matching debug symbols for device diagnosis.
 - The earlier #32 Adreno generated-geometry-shader compiler crash is independent and remains a separate known blocker; this texture patch must not be described as fixing it.
+
+
+## 2026-12-06 — Grouped GLES texture compatibility patch prepared (not built yet)
+
+Patch work is on temporary branch android-gles-texture-audit-patch, based on the audited android-gles-dec1 head. All intermediate commits used [skip ci]; no workflow build has been triggered. The final reviewed commit will be fast-forwarded to android-gles-dec1 once the static review is complete, causing one CI build.
+
+### Startup texture resources converted
+
+- Overlay weight ramp:
+  - ensure_1d() changed to ensure_2d(width, 1).
+  - Overlay edit-mode and paint shader resource declarations changed from sampler1D to sampler2D.
+  - All matching weight/color-ramp samples now use vec2(t, 0.5), preserving the original 1D lookup across the single row.
+- Workbench volume:
+  - The unconditional dummy color-band texture changed from 1D to 2D(width 1, height 1).
+  - The actual fluid transfer-function texture in draw_fluid.cc changed from GPU_texture_create_1d() to GPU_texture_create_2d(width, 1).
+  - Workbench volume shader resources changed from sampler1D to sampler2D; samples use vec2(value, 0.5).
+- Workbench tiled-image map:
+  - Unconditional dummy tile-map texture changed from 1D-array to 2D-array(width 1, height 1, one layer).
+  - Actual UDIM tile-map creation in image_gpu.cc changed to a 2D-array(width, height 1, two layers).
+  - Error fallback changed from GPU_texture_create_error(1, true) to GPU_texture_create_error(2, true).
+  - Workbench image, shared tiled-image lookup, material image, and image-editor shader resource declarations now use sampler2DArray.
+  - 1D-array texelFetch coordinates (x, layer) were converted to 2D-array coordinates (x, 0, layer).
+
+### Connected material/compositor array textures converted
+
+- gpu_material.cc now creates the shared color-band/curve texture as a 2D-array(width, height 1, layers).
+- Updated BSL consumers to sampler2DArray and vec3(t, 0.5, layer):
+  - common color ramp and curves nodes,
+  - blackbody and wavelength nodes,
+  - principled volume spectrum,
+  - compositor hue-correct node.
+- This preserves the existing width/layer layout while using GLES-supported 2D-array storage.
+
+### Additional plain-1D paths converted
+
+- OCIO view curve mapping:
+  - GPUCurveMappping now allocates a 2D texture(width, 1), updates extent as (width, 1, 1), and declares ImageType::Float2D.
+  - Display-transform shader texelFetch now uses ivec2(index, 0).
+- Fluid transfer function:
+  - draw_fluid.cc now creates a 2D texture(width, 1), matching the Workbench volume sampler2D change.
+
+### GLES backend safety changes
+
+- GLTexture::init_internal() now rejects any remaining GPU_TEXTURE_1D / GPU_TEXTURE_1D_ARRAY request on GLES before calling an unavailable desktop GL entry point, and logs the texture name/type. Desktop GL behavior is unchanged.
+- GLTexture::proxy_check() now skips proxy texture targets on GLES after its manual size/layer-limit checks. ES 3.2 has no proxy texture targets.
+- GLPixelBuffer::map() now uses glMapBufferRange() with write/invalidate flags instead of desktop-only glMapBuffer().
+- Direct-state-access calls remain behind the existing desktop-only GL_ARB_direct_state_access capability flag.
+
+### CI trigger coverage
+
+- android-gles-test.yml path filters now include source/blender/blenkernel, compositor, nodes, and imbuf in addition to the existing GPU/draw paths, so these compatibility changes trigger the test workflow.
+
+### Remaining explicitly optional 1D paths
+
+- The OCIO lib shader binder can still request 1D LUTs for non-default/custom OCIO configs.
+- The compositor OCIO GPUShaderCreator still defaults allow_texture_1D_ to true; its 1D LUT path needs a dedicated GLES setting/fallback if compositor color conversion is exercised.
+- Python GPU scripts can explicitly request 1D or 1D-array textures.
+- These requests are caught by the GLES GLTexture guard and logged rather than invoking missing GL functions. Their callers/shader behavior still need follow-up testing; do not claim full optional-feature support yet.
+
+### Review / test status
+
+- No APK build or device test has been run for this patch yet.
+- Static review must verify every changed texture type matches its shader resource type, all 1D-array layer/coordinate conversions are correct, and the updated workflow paths cover every modified file.
+- The earlier #32 Adreno generated-geometry-shader compiler crash remains a separate blocker and is not fixed by this texture patch.
