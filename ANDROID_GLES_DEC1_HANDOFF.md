@@ -1264,3 +1264,48 @@ Patch work is on temporary branch android-gles-texture-audit-patch, based on the
 - Trigger: push to android-gles-dec1 after the grouped patch was fast-forwarded from android-gles-texture-audit-patch.
 - Latest observed status: in_progress, job "Build GLES APK (lite)".
 - No APK or debug symbols have been delivered yet. Once complete, verify both artifacts and matching native-library Build ID before asking for a device test.
+
+
+## 2026-12-06 — Adreno generated-geometry-shader crash audit opened
+
+User has established a new test-failure procedure: after every failed app test, perform an extensive audit of the complete affected source dependency chain before preparing another fix. This includes relevant callers, create-info declarations, shader sources/includes, generated GLSL, backend capability detection, API requirements, and related call sites—not a one-line patch based only on the top crash symbol. Record inspected files, findings, modifications, and unresolved items here. The scope is the complete affected failure family, not unrelated files across the entire Blender repository.
+
+### Build #33 status at audit start
+- Workflow run: https://github.com/JamesHarris92/Blender-S10-Fork/actions/runs/47731124466
+- Source: `d1b0189408fc9934c21a638d8041304cb0d39724`
+- Status last checked: in progress; dependency/LFS fetch stage running.
+- No APK or device result yet. This build tests the grouped texture compatibility patch; it does not include a geometry-shader fix.
+
+### Confirmed geometry fallback behavior
+Reviewed:
+- `source/blender/gpu/opengl/gl_shader.cc`
+- `source/blender/gpu/opengl/gl_shader.hh`
+- `source/blender/gpu/opengl/gl_backend.cc`
+- `source/blender/gpu/opengl/gl_context.hh`
+- `source/blender/draw/intern/shaders/draw_view_infos.hh`
+- `source/blender/draw/engines/overlay/overlay_private.hh`
+- `source/blender/draw/engines/overlay/shaders/infos/overlay_extra_infos.hh`
+- `source/blender/draw/engines/overlay/shaders/overlay_extra_wire_vert.glsl`
+- `source/blender/draw/engines/overlay/shaders/overlay_extra_wire_frag.glsl`
+- `source/blender/draw/engines/overlay/shaders/overlay_common_lib.glsl`
+- `source/blender/draw/engines/overlay/shaders/overlay_common.bsl.hh`
+- `source/blender/draw/engines/overlay/overlay_shader.cc`
+
+Findings:
+- `GLShader::finalize()` generates and compiles a workaround geometry shader when `do_geometry_shader_injection()` returns true.
+- The generated shader is a triangle passthrough stage. It copies vertex outputs, optionally forwards layer/viewport values, and optionally generates barycentric varyings.
+- Injection is triggered when a shader requests barycentric coordinates but native barycentric support is absent; when layer output is requested but neither layered rendering nor vertex-stage layer output is supported; or when viewport-index output is requested but neither layered rendering nor vertex-stage viewport output is supported.
+- The GLES backend explicitly disables layered rendering, vertex shader viewport index, vertex shader layer, and native barycentric support in its GLES capability setup. Any shader requesting one of those builtins is therefore routed through the generated geometry-shader fallback.
+- GLES 3.2 includes geometry-shader functionality, so GLES alone does not prove geometry shaders are unsupported. The Adreno crash may be a driver compiler defect, generated-source incompatibility, or a particular shader/create-info interaction. Do not disable all geometry shaders without identifying the actual trigger.
+- The reviewed overlay extra-wire create-info declares vertex/fragment stages and draw resources but does not itself declare a geometry source or any of the three triggering builtins. The earlier stack reference to `overlay_extra_wire` is therefore not proof that this exact create-info caused geometry injection. The shader actually reaching `geometry_shader_from_glsl()` and its complete source must be identified from matching diagnostics.
+- Android eager overlay precompilation is already excluded by `#if !defined(__ANDROID__)` in `overlay_private.hh`; this does not prevent later lazy compilation when a shader is first used.
+
+### Next audit work — not yet complete
+1. Recover the exact Build #32 tombstone/log evidence and identify the shader name, geometry source, and call path reaching `GL_GEOMETRY_SHADER`.
+2. Inventory every shader create-info requesting barycentric, layer, or viewport-index builtins, plus every explicit geometry-stage source used by startup/Workbench.
+3. Trace the affected shader's full include/resource/interface chain and inspect generated GLSL, including stage preamble and geometry layout declarations.
+4. Compare the generated stage against GLES 3.2 requirements and Adreno's reported extensions/limits. Separate unsupported language/API use from likely driver compiler defects.
+5. Only then choose the smallest correct fallback or GLES-specific workaround. Preserve desktop GL and the separate Vulkan/Turnip branch.
+6. Review every file touched by the grouped fix before one CI build; update this handoff with exact file list and review status.
+
+No geometry-shader source has been modified yet. This is an audit checkpoint, not a completed fix.
