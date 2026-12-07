@@ -212,8 +212,8 @@ void SceneResources::init(const SceneState &scene_state, const DRWContext *ctx)
                                       1,
                                       GPU_TEXTURE_USAGE_SHADER_READ,
                                       float4(0.0f, 0.0f, 0.0f, 0.0f));
-  dummy_tile_data_tx.ensure_1d_array(gpu::TextureFormat::UNORM_8_8_8_8,
-                                     1,
+  dummy_tile_data_tx.ensure_2d_array(gpu::TextureFormat::UNORM_8_8_8_8,
+                                     int2(1, 1),
                                      1,
                                      GPU_TEXTURE_USAGE_SHADER_READ,
                                      float4(0.0f, 0.0f, 0.0f, 0.0f));
