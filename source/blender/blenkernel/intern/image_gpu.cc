@@ -183,8 +183,9 @@ static gpu::Texture *gpu_texture_create_tile_mapping(Image *ima, gpu::Texture *t
     tile_info[3] = tile_runtime->tilearray_size[1] / array_h;
   }
 
-  gpu::Texture *tex = GPU_texture_create_1d_array(ima->id.name + 2,
+  gpu::Texture *tex = GPU_texture_create_2d_array(ima->id.name + 2,
                                                   width,
+                                                  1,
                                                   2,
                                                   1,
                                                   gpu::TextureFormat::SFLOAT_32_32_32_32,
@@ -602,7 +603,7 @@ static ImageGPUTextures image_get_gpu_texture_tiled(Image *ima,
       GPU_texture_free(mapping_tex);
     }
     atlas_tex = GPU_texture_create_error(2, true);
-    mapping_tex = GPU_texture_create_error(1, true);
+    mapping_tex = GPU_texture_create_error(2, true);
   }
 
   BKE_image_release_ibuf(ima, ibuf, nullptr);
