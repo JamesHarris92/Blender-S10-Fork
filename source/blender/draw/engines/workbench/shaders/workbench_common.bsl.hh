@@ -28,7 +28,7 @@ float3 normal_decode(float4 enc)
   float g = sqrt(1.0f - f / 4.0f);
   float3 n;
   n.xy = fenc * g;
-  n.z = 1 - f / 2;
+  n.z = 1.0f - f / 2.0f;
   return n;
 }
 
