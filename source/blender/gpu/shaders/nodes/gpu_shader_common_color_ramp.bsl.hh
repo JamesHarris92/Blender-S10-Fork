@@ -47,17 +47,17 @@ float compute_color_map_coordinate(float coordinate)
 }
 
 [[node]]
-void valtorgb(float fac, sampler1DArray colormap, float layer, float4 &outcol, float &outalpha)
+void valtorgb(float fac, sampler2DArray colormap, float layer, float4 &outcol, float &outalpha)
 {
-  outcol = texture(colormap, float2(compute_color_map_coordinate(fac), layer));
+  outcol = texture(colormap, float3(compute_color_map_coordinate(fac), 0.5f, layer));
   outalpha = outcol.a;
 }
 
 [[node]]
 void valtorgb_nearest(
-    float fac, sampler1DArray colormap, float layer, float4 &outcol, float &outalpha)
+    float fac, sampler2DArray colormap, float layer, float4 &outcol, float &outalpha)
 {
   fac = clamp(fac, 0.0f, 1.0f);
-  outcol = texelFetch(colormap, int2(fac * (textureSize(colormap, 0).x - 1), layer), 0);
+  outcol = texelFetch(colormap, int3(int(fac * (textureSize(colormap, 0).x - 1)), 0, int(layer)), 0);
   outalpha = outcol.a;
 }
