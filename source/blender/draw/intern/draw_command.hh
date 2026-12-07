@@ -235,7 +235,7 @@ struct ResourceBind {
   ResourceBind(int slot_, gpu::VertBuf **res)
       : slot(slot_), is_reference(true), type(Type::BufferSampler), vertex_buf_ref(res) {};
 
-  void execute() const;
+  void execute(RecordingState &state) const;
   std::string serialize() const;
 };
 
