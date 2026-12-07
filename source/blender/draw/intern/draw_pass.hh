@@ -787,7 +787,7 @@ template<class T> void PassBase<T>::submit(command::RecordingState &state) const
         commands_[header.index].shader_bind.execute(state);
         break;
       case command::Type::ResourceBind:
-        commands_[header.index].resource_bind.execute();
+        commands_[header.index].resource_bind.execute(state);
         break;
       case command::Type::PushConstant:
         commands_[header.index].push_constant.execute(state);
