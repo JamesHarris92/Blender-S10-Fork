@@ -67,7 +67,7 @@ struct FragOut {
     return;
   }
 
-  ViewMatrices view = views.get(0);
+  ViewMatrices view = views.get(0u);
 
   /* Normal and Incident vector are in view-space. Lighting is evaluated in view-space. */
   float3 P = view.point_screen_to_view(float3(uv, 0.5f));
