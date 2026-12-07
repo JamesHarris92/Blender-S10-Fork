@@ -1230,3 +1230,26 @@ Patch work is on temporary branch android-gles-texture-audit-patch, based on the
 - No APK build or device test has been run for this patch yet.
 - Static review must verify every changed texture type matches its shader resource type, all 1D-array layer/coordinate conversions are correct, and the updated workflow paths cover every modified file.
 - The earlier #32 Adreno generated-geometry-shader compiler crash remains a separate blocker and is not fixed by this texture patch.
+
+
+### Static review pass #1 — patch scope cross-checked
+
+- The temporary patch branch is 32 commits ahead of the audited base and changes 30 files, including the workflow trigger filter and this handoff. No build has run.
+- Rechecked the default startup callers:
+  - Overlay weight ramp no longer calls ensure_1d().
+  - Workbench volume dummy ramp no longer calls ensure_1d().
+  - Workbench dummy tile mapping no longer calls ensure_1d_array().
+- Rechecked the corresponding active shader/resource types:
+  - Overlay weight/paint resources now use sampler2D and sample at y=0.5.
+  - Workbench volume resources now use sampler2D and sample at y=0.5.
+  - Workbench/image/UDIM/material tile-map resources now use sampler2DArray and layer-aware ivec3 texelFetch coordinates.
+  - Material color-band/curve/spectrum resources now use 2D-array storage and sampler2DArray consumers.
+  - OCIO view curve mapping now uses 2D storage and a 2D texelFetch coordinate.
+- Rechecked data layout: 1D-array data was width × layers; the replacement is width × 1 × layers, preserving contiguous layer-major upload order. Scalar 1D data is width × 1. All corresponding updates and shader coordinates were reviewed.
+- Rechecked the new backend guard: unconverted 1D/1D-array requests are rejected before glTexStorage1D or invalid 1D-array targets can be called; the texture name/type is written to stderr for diagnosis. Texture creation failure is handled by the existing gpu_texture_create() cleanup path.
+- Rechecked the GLES proxy skip occurs after manual width/height/depth/layer limits are checked.
+- Rechecked PBO mapping uses glMapBufferRange() on the already-bound GL_PIXEL_UNPACK_BUFFER; glUnmapBuffer() remains in place.
+- Rechecked workflow path filters cover every modified source subtree: blenkernel, compositor, draw, GPU, imbuf, and nodes.
+- Remaining optional plain-1D paths are explicitly listed above (custom OCIO LUTs, compositor OCIO LUT generation, and Python-created 1D textures). They are guarded/logged but not yet feature-converted. Do not claim these optional features are fully supported.
+- Static review is not a substitute for a compiler run. The first CI build is still required to catch C++/shader compiler issues.
+- The #32 generated-geometry-shader Adreno crash remains independent and may reappear after the texture startup blocker is passed.
