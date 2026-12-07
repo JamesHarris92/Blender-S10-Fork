@@ -84,7 +84,7 @@ void main()
   /* Weights are available */
   else {
     float weight = weight_interp.x;
-    float4 weight_color = texture(colorramp, weight);
+    float4 weight_color = texture(colorramp, float2(weight, 0.5f));
     weight_color = apply_color_fac(weight_color);
 
     /* Contour display */
