@@ -1438,3 +1438,13 @@ Reviewed the generated fallback in `source/blender/gpu/opengl/gl_shader.cc` and 
 - The Library's newest raw bugreport currently available in this session is `bugreport-beyond2qltesq-SP1A.210812.016-2026-12-06-12-06-25.zip`.
 - The active handoff explicitly identifies that archive as **Build #28** (commit `7a41ba638983e8c80654d454b84b7ea53360e645`, run `47644950040`), and its latest tombstone is a Qualcomm Adreno vertex-shader compiler crash. It is not Build #34 and must not be used as Build #34 evidence.
 - The raw Build #33 report referenced above (`2026-12-06-19-52-10.zip`) is not present in the current Library/conversation file listing; the Build #33 findings here are preserved from the prior handoff analysis.
+
+
+## 2026-12-06 — Build #35 triggered from reviewed crash-fix patch
+
+- The reviewed seven-source-file patch was fast-forwarded from `android-gles-build34-fix-audit` to active branch `android-gles-dec1`.
+- Workflow comment updated to identify this validation build.
+- Source commit used for the workflow trigger: `61c2bc24d2063326b2505cdf14150e609fad7801`. The functional source-fix commit immediately before the workflow-comment-only commit is `d391e61f3d4a8b42ac389860b64b086d61f21cca`.
+- Android GLES workflow run: **#35**, run ID `47754912555`, status `pending`.
+- At handoff update time, no job had been created/reported yet; no APK or symbols artifact is available. Do not ask the user to install anything until CI completes and both artifacts are checked.
+- Build #34 remains the latest user-reported prior build, but its exact commit, run ID, artifacts, and device result remain unresolved. Build #35 is the first build of the reviewed fix patch.
