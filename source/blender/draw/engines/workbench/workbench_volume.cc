@@ -32,8 +32,8 @@ void VolumePass::sync(SceneResources &resources)
       gpu::TextureFormat::UNORM_8_8_8_8, int3(1), GPU_TEXTURE_USAGE_SHADER_READ, float4(1));
   dummy_volume_tx_.ensure_3d(
       gpu::TextureFormat::UNORM_8_8_8_8, int3(1), GPU_TEXTURE_USAGE_SHADER_READ, float4(0));
-  dummy_coba_tx_.ensure_1d(
-      gpu::TextureFormat::UNORM_8_8_8_8, 1, GPU_TEXTURE_USAGE_SHADER_READ, float4(0));
+  dummy_coba_tx_.ensure_2d(
+      gpu::TextureFormat::UNORM_8_8_8_8, int2(1, 1), GPU_TEXTURE_USAGE_SHADER_READ, float4(0));
   dummy_flag_tx_.ensure_3d(gpu::TextureFormat::UINT_8, int3(1), GPU_TEXTURE_USAGE_SHADER_READ);
 }
 
