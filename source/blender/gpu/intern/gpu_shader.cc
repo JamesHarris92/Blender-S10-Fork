@@ -687,7 +687,9 @@ bool GPU_shader_get_ssbo_input_info(const gpu::Shader *shader, int ssbo_location
 void GPU_shader_uniform_float_ex(
     gpu::Shader *shader, int loc, int len, int array_size, const float *value)
 {
-  if (shader == nullptr) return;
+  if (shader == nullptr) {
+    return;
+  }
 
   shader->uniform_float(loc, len, array_size, value);
 }
@@ -695,7 +697,9 @@ void GPU_shader_uniform_float_ex(
 void GPU_shader_uniform_int_ex(
     gpu::Shader *shader, int loc, int len, int array_size, const int *value)
 {
-  if (shader == nullptr) return;
+  if (shader == nullptr) {
+    return;
+  }
 
   shader->uniform_int(loc, len, array_size, value);
 }
