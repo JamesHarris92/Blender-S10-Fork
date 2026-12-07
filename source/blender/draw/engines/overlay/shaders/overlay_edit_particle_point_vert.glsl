@@ -26,7 +26,7 @@ float3 weight_to_rgb(float t)
     /* Error color */
     return float3(1.0f, 0.0f, 1.0f);
   }
-  return texture(weight_tx, t).rgb;
+  return texture(weight_tx, float2(t, 0.5f)).rgb;
 }
 
 void main()
