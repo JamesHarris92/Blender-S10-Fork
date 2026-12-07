@@ -772,9 +772,13 @@ std::string GLShader::fragment_interface_declare(const ShaderCreateInfo &info) c
   }
   if (flag_is_set(info.builtins_combined(), BuiltinBits::BARYCENTRIC_COORD)) {
     if (!GLContext::native_barycentric_support) {
-      ss << "flat in vec4 gpu_pos[3];\n";
+      if (epoxy_is_desktop_gl()) {
+        ss << "flat in vec4 gpu_pos[3];\n";
+      }
       ss << "smooth in vec3 gpu_BaryCoord;\n";
-      ss << "noperspective in vec3 gpu_BaryCoordNoPersp;\n";
+      if (epoxy_is_desktop_gl()) {
+        ss << "noperspective in vec3 gpu_BaryCoordNoPersp;\n";
+      }
     }
     else if (epoxy_has_gl_extension("GL_AMD_shader_explicit_vertex_parameter")) {
       /* NOTE(fclem): This won't work with geometry shader. Hopefully, we don't need geometry
@@ -951,6 +955,8 @@ std::string GLShader::workaround_geometry_shader_source_create(
   const bool do_barycentric_workaround = !GLContext::native_barycentric_support &&
                                          flag_is_set(info.builtins_combined(),
                                                      BuiltinBits::BARYCENTRIC_COORD);
+  /* GLSL ES 3.20 does not support the noperspective interpolation qualifier. */
+  const bool do_noperspective_barycentric = epoxy_is_desktop_gl();
 
   shader::ShaderCreateInfo info_modified = info;
   info_modified.geometry_out_interfaces_ = info_modified.vertex_out_interfaces_;
@@ -970,15 +976,19 @@ std::string GLShader::workaround_geometry_shader_source_create(
   }
 
   if (do_barycentric_workaround) {
-    ss << "flat out vec4 gpu_pos[3];\n";
+    if (do_noperspective_barycentric) {
+      ss << "flat out vec4 gpu_pos[3];\n";
+    }
     ss << "smooth out vec3 gpu_BaryCoord;\n";
-    ss << "noperspective out vec3 gpu_BaryCoordNoPersp;\n";
+    if (do_noperspective_barycentric) {
+      ss << "noperspective out vec3 gpu_BaryCoordNoPersp;\n";
+    }
   }
   ss << "\n";
 
   ss << "void main()\n";
   ss << "{\n";
-  if (do_barycentric_workaround) {
+  if (do_barycentric_workaround && do_noperspective_barycentric) {
     ss << "  gpu_pos[0] = gl_in[0].gl_Position;\n";
     ss << "  gpu_pos[1] = gl_in[1].gl_Position;\n";
     ss << "  gpu_pos[2] = gl_in[2].gl_Position;\n";
@@ -997,8 +1007,12 @@ std::string GLShader::workaround_geometry_shader_source_create(
       }
     }
     if (do_barycentric_workaround) {
-      ss << "  gpu_BaryCoordNoPersp = gpu_BaryCoord =";
-      ss << " vec3(" << int(i == 0) << ", " << int(i == 1) << ", " << int(i == 2) << ");\n";
+      ss << "  gpu_BaryCoord = vec3(" << int(i == 0) << ", " << int(i == 1) << ", "
+         << int(i == 2) << ");\n";
+      if (do_noperspective_barycentric) {
+        ss << "  gpu_BaryCoordNoPersp = vec3(" << int(i == 0) << ", " << int(i == 1) << ", "
+           << int(i == 2) << ");\n";
+      }
     }
     ss << "  gl_Position = gl_in[" << i << "].gl_Position;\n";
     if (flag_is_set(info.builtins_combined(), BuiltinBits::CLIP_CONTROL)) {
