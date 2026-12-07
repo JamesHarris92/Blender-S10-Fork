@@ -18,7 +18,7 @@
 
 float read_curve_mapping(int table, int index)
 {
-  return texelFetch(curve_mapping_texture, index, 0)[table];
+  return texelFetch(curve_mapping_texture, int2(index, 0), 0)[table];
 }
 
 float curvemap_calc_extend(int table, float x, float2 first, float2 last)
