@@ -45,6 +45,13 @@ static gpu::Batch *procedural_batch_get(GPUPrimType primitive)
 
 void ShaderBind::execute(RecordingState &state) const
 {
+  if (shader == nullptr) {
+    state.shader = nullptr;
+    state.shader_use_specialization = false;
+    state.specialization_constants_in_use = false;
+    GPU_shader_unbind();
+    return;
+  }
   state.shader_use_specialization = !GPU_shader_get_default_constant_state(shader).is_empty();
   if (assign_if_different(state.shader, shader) || state.shader_use_specialization) {
     GPU_shader_bind(shader, state.specialization_constants_get());
@@ -79,9 +86,9 @@ void SubPassTransition::execute() const
   GPU_framebuffer_subpass_transition_array(framebuffer, states, ARRAY_SIZE(states));
 }
 
-void ResourceBind::execute() const
+void ResourceBind::execute(RecordingState &state) const
 {
-  if (slot == -1) {
+  if (state.shader == nullptr || slot == -1) {
     return;
   }
   switch (type) {
@@ -117,7 +124,7 @@ void ResourceBind::execute() const
 
 void PushConstant::execute(RecordingState &state) const
 {
-  if (location == -1) {
+  if (state.shader == nullptr || location == -1) {
     return;
   }
   switch (type) {
@@ -138,6 +145,9 @@ void PushConstant::execute(RecordingState &state) const
 
 void SpecializeConstant::execute(command::RecordingState &state) const
 {
+  if (shader == nullptr || state.shader == nullptr || state.shader != shader) {
+    return;
+  }
   /* All specialization constants should exist as they are not optimized out like uniforms. */
   BLI_assert(location != -1);
 
@@ -185,6 +195,9 @@ void Draw::execute(RecordingState &state) const
     state.instance_offset += instance_len;
   }
 
+  if (state.shader == nullptr) {
+    return;
+  }
   GPU_shader_get_default_constant_state(state.shader).is_empty();
 
   if (is_primitive_expansion()) {
@@ -217,6 +230,9 @@ void Draw::execute(RecordingState &state) const
 
 void DrawMulti::execute(RecordingState &state) const
 {
+  if (state.shader == nullptr) {
+    return;
+  }
   DrawMultiBuf::DrawCommandBuf &indirect_buf = multi_draw_buf->command_buf_;
   DrawMultiBuf::DrawGroupBuf &groups = multi_draw_buf->group_buf_;
 
@@ -258,6 +274,9 @@ void DrawMulti::execute(RecordingState &state) const
 
 void DrawIndirect::execute(RecordingState &state) const
 {
+  if (state.shader == nullptr) {
+    return;
+  }
   state.front_facing_set(res_id.has_inverted_handedness());
 
   GPU_batch_draw_indirect(batch, *indirect_buf, 0);
@@ -265,6 +284,9 @@ void DrawIndirect::execute(RecordingState &state) const
 
 void Dispatch::execute(RecordingState &state) const
 {
+  if (state.shader == nullptr) {
+    return;
+  }
   if (is_reference) {
     GPU_compute_dispatch(
         state.shader, size_ref->x, size_ref->y, size_ref->z, state.specialization_constants_get());
@@ -277,6 +299,9 @@ void Dispatch::execute(RecordingState &state) const
 
 void DispatchIndirect::execute(RecordingState &state) const
 {
+  if (state.shader == nullptr) {
+    return;
+  }
   GPU_compute_dispatch_indirect(state.shader, *indirect_buf, state.specialization_constants_get());
 }
 
