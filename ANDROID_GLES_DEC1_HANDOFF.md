@@ -1309,3 +1309,76 @@ Findings:
 6. Review every file touched by the grouped fix before one CI build; update this handoff with exact file list and review status.
 
 No geometry-shader source has been modified yet. This is an audit checkpoint, not a completed fix.
+
+
+## 2026-12-06 — Build #33 device bugreport and expanded audit
+
+### Exact test identity and crash
+
+- Fresh user upload: `bugreport-beyond2qltesq-SP1A.210812.016-2026-12-06-19-52-10.zip`.
+- Build #33 source commit: `d1b0189408fc9934c21a638d8041304cb0d39724`; workflow run: `47731124466`.
+- Downloaded Build #33 debug-symbol artifact `16025464102`. Its `libblender.so.debug` GNU Build ID is `983b3cc9bc68b75413397fe79f1871ef53b08022`, exactly matching the latest native tombstone `tombstone_07`.
+- `tombstone_07`: 2026-12-06 19:51:51.913 -0800, PID 32300, SDLThread, SIGSEGV, fault address `0x8`, uptime 17 seconds.
+- Exact matching symbolization:
+  - `GPU_shader_get_uniform()` — `source/blender/gpu/intern/gpu_shader.cc`
+  - `workbench::OpaquePass::sync()` — `source/blender/draw/engines/workbench/workbench_mesh_passes.cc`
+  - `workbench::Instance::begin_sync()`
+  - `DRWContext::engines_init_and_sync()`
+- The dumpstate log records the same Workbench shader compile errors again during a later launch around 19:52:20 (PID 428). No second tombstone for that attempt is present in this archive; do not call it a confirmed second native crash.
+
+### Confirmed Workbench shader compilation errors
+
+The failing shader is the Workbench opaque resolve shader selected by `ShaderCache::resolve_get()`.
+
+- `source/blender/draw/engines/workbench/shaders/workbench_common.bsl.hh`: `n.z = 1 - f / 2;` mixes integer literals with floating-point operands. Change to explicitly floating-point literals (e.g. `1.0f - f / 2.0f`).
+- `source/blender/draw/engines/workbench/shaders/workbench_composite.bsl.hh`: `views.get(0)` is translated to `_get(draw_View_ctor_(), 0)`, but `draw::View::get` in `draw_view.bsl.hh` takes an unsigned `uint` index. Use `0u`.
+- These are shader compile errors, not an OpenGL texture-storage failure.
+
+### Confirmed null-shader failure chain
+
+Reviewed:
+- `source/blender/draw/engines/workbench/workbench_mesh_passes.cc`
+- `source/blender/draw/engines/workbench/workbench_shader_cache.cc`
+- `source/blender/draw/intern/draw_pass.hh`
+- `source/blender/draw/intern/draw_command.cc`
+- `source/blender/gpu/intern/gpu_shader.cc`
+- `source/blender/gpu/GPU_shader.hh`
+
+Findings:
+- `gpu::StaticShader::get()` returns null when shader compilation fails.
+- `OpaquePass::sync()` passes the returned pointer directly to `deferred_ps_.shader_set()`, then immediately requests a push-constant uniform and binds resources without checking for failure.
+- `PassBase::push_constant_offset()` calls `GPU_shader_get_uniform()`; that function dereferences `shader->interface` without a null check. This is the exact tombstone crash.
+- The failure path is broader than the first null dereference: `PassBase::shader_set()` queues a ShaderBind command even for null, and `ShaderBind::execute()` calls `GPU_shader_get_default_constant_state(shader)` before binding. Draw/dispatch methods also assert that a shader exists. Resource-name lookups dereference the shader interface.
+- Fix must cover failed shader use consistently: safe null behavior for shader interface queries/bind, skip invalid shader-bind/specialization/draw/dispatch work, and ensure a failed pass cannot submit a draw with stale shader state. Do not fix only `GPU_shader_get_uniform()` and leave the later command path unsafe.
+
+### Texture patch result
+
+- Current dumpstate contains no `glTexStorage1D`, “No provider of glTexStorage1D”, `glMapBuffer`, `GPU_TEXTURE_1D`, or `GL_TEXTURE_1D_ARRAY` failure strings.
+- This is positive device evidence that the Build #33 1D/1D-array startup blockers no longer appear in this test. It does not prove optional custom-OCIO/Python 1D paths are fully supported; those remain documented above.
+
+### Reconciliation of the old “geometry shader crash” diagnosis
+
+- The current archive retains older tombstones from Build #28 (Build ID `ccd3e4d46c9246c6743492094883abdc94bbcf6b`, 12:06/12:10) and Build #29 (Build ID `a58fb68337dc2f41f7583a6da4b14f16f6c1d17a`, 14:53).
+- These were symbolized with their own exact Build #28 and #29 debug artifacts. Their Blender call paths reach `GLShader::vertex_shader_from_glsl()` / `create_shader_stage(GL_VERTEX_SHADER)` during Overlay startup. They are vertex-stage Adreno compiler crashes, not generated-geometry-stage crashes.
+- The Build #32 report at 17:06 had a fresh `glTexStorage1D` abort; its retained 12:06/14:53 tombstones were older Build #28/#29 attempts, not Build #32. The prior handoff wording that classified those retained tombstones as a Build #32 generated-geometry crash was incorrect and is superseded by this exact-symbol correction.
+- The current Build #33 tombstone is the Workbench null-shader crash above. This archive contains no confirmed Build #33 geometry-stage compiler crash.
+
+### Actual GLES geometry-fallback source defect found
+
+Reviewed the generated fallback in `source/blender/gpu/opengl/gl_shader.cc` and the GLES shader preamble path.
+
+- GLES backend capability flags disable native barycentric support and vertex-stage layer/viewport-index support, so a shader requesting one of those builtins can enter `do_geometry_shader_injection()`.
+- The generated geometry stage declares `noperspective out vec3 gpu_BaryCoordNoPersp;`; the fragment stage declares `noperspective in vec3 gpu_BaryCoordNoPersp;`.
+- The generated geometry and fragment stages use the GLES `#version 320 es` preamble. GLSL ES 3.20 only defines `smooth` and `flat` interpolation qualifiers; `noperspective` is not part of the ES 3.20 language. Khronos GLSL ES 3.20 specification, section 4.5: https://registry.khronos.org/OpenGL/specs/es/3.2/GLSL_ES_Specification_3.20.html
+- This is a genuine generated-geometry fallback incompatibility to fix even though it is not the cause of the Build #33 tombstone.
+- Correct emulation candidate: retain `flat gpu_pos[3]` and smooth barycentrics, then reconstruct screen-space barycentrics in the fragment stage using `gpu_BaryCoord * vec3(gpu_pos[0].w, gpu_pos[1].w, gpu_pos[2].w)`, normalized by the component sum. This follows from the perspective-correct interpolation equation; verify against all consumers and generated interfaces before implementing.
+- Existing fallback hardcodes triangle input/output. Its comment acknowledges that non-triangle primitives are unsupported. Audit all actual layer/viewport/barycentric trigger sites and ensure the fallback is only applied to triangle-compatible shaders or provide correct layouts.
+- No geometry or Workbench source has been changed yet. No new build has been started.
+
+### Next work before any new build
+
+1. Finish tracing all consumers of `gpu_BaryCoord` and `gpu_BaryCoordNoPersp`, confirm the reconstruction formula and interface matching, and audit the triangle-only fallback assumption against all builtin trigger sites.
+2. Patch Workbench float literals and the unsigned view index.
+3. Add complete failed-shader handling across Draw Pass command recording/execution and GPU shader query/bind APIs; inspect every affected overload before editing.
+4. Review all changed files and dependencies together. Run CI only after all three issue families are addressed and the complete source review is recorded.
+5. Preserve desktop GL behavior and keep the Vulkan/Turnip branch untouched.
