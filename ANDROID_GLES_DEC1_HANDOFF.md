@@ -1253,3 +1253,14 @@ Patch work is on temporary branch android-gles-texture-audit-patch, based on the
 - Remaining optional plain-1D paths are explicitly listed above (custom OCIO LUTs, compositor OCIO LUT generation, and Python-created 1D textures). They are guarded/logged but not yet feature-converted. Do not claim these optional features are fully supported.
 - Static review is not a substitute for a compiler run. The first CI build is still required to catch C++/shader compiler issues.
 - The #32 generated-geometry-shader Adreno crash remains independent and may reappear after the texture startup blocker is passed.
+
+
+### Build #33 — grouped GLES 1D/1D-array compatibility patch
+
+- Source commit: d1b0189408fc9934c21a638d8041304cb0d39724.
+- Workflow run ID: 47731124466.
+- Run URL: https://github.com/JamesHarris92/Blender-S10-Fork/actions/runs/47731124466
+- Workflow name: Android GLES first test APK.
+- Trigger: push to android-gles-dec1 after the grouped patch was fast-forwarded from android-gles-texture-audit-patch.
+- Latest observed status: in_progress, job "Build GLES APK (lite)".
+- No APK or debug symbols have been delivered yet. Once complete, verify both artifacts and matching native-library Build ID before asking for a device test.
