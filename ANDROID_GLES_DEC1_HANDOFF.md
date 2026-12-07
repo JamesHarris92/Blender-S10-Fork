@@ -1448,3 +1448,38 @@ Reviewed the generated fallback in `source/blender/gpu/opengl/gl_shader.cc` and 
 - Android GLES workflow run: **#35**, run ID `47754912555`, status `pending`.
 - At handoff update time, no job had been created/reported yet; no APK or symbols artifact is available. Do not ask the user to install anything until CI completes and both artifacts are checked.
 - Build #34 remains the latest user-reported prior build, but its exact commit, run ID, artifacts, and device result remain unresolved. Build #35 is the first build of the reviewed fix patch.
+
+
+## 2026-12-07 — Build #34 reconciliation and pre-build audit
+
+### Build identity correction
+
+- Recovered **Build #34**: workflow run ID `47754857731`, run number `34`, event `push`, branch `android-gles-dec1`, head commit `4ce24e1e76b3c4e1ec76c6cf20257c6b3dd97731`.
+- The run's head commit message is `Refresh handoff with final null-shader guard commit`.
+- Comparing Build #34 head `4ce24e1e76b3c4e1ec76c6cf20257c6b3dd97731` against functional source-fix commit `d391e61f3d4a8b42ac389860b64b086d61f21cca` shows exactly one difference: `ANDROID_GLES_DEC1_HANDOFF.md`. Therefore **Build #34 already contains the complete seven-file source-fix patch**. This supersedes the earlier unresolved Build #34 source identity and the earlier statement that Build #35 would be the first build of the patch.
+- Build #34 is still `in_progress`. Its only job, `Build GLES APK (lite)` (job ID `146415796059`), is currently in `Fetch Blender LFS data and prebuilt dependencies`; compilation and APK assembly have not started. No artifacts are available yet.
+- The workflow job log endpoint currently returns BlobNotFound while this job is running; retry after the job advances or completes.
+
+### Build #35 is a duplicate queued run
+
+- Build #35 is run ID `47754912555`, run number `35`, head commit `61c2bc24d2063326b2505cdf14150e609fad7801`, status `pending`.
+- Comparing Build #35's head with Build #34's head shows only `.github/workflows/android-gles-test.yml` changed (the build-identification comment). The Blender source tree is identical.
+- The workflow concurrency group is `android-gles-first-test` with `cancel-in-progress: false`, so #35 is queued behind #34. It is a duplicate validation of the same source, not a new code build. Do not trigger another build. The available GitHub connector actions do not expose a workflow-cancel operation; leave #35 queued rather than attempting an unsupported cancellation.
+
+### Pre-build source audit completed
+
+- Rechecked all seven changed source files and the Android GLES workflow on `android-gles-dec1`.
+- Workbench BSL fixes are present: floating-point literals in the normal-depth expression and unsigned literal for `View::get(uint)`.
+- GLES barycentric fallback emits only the smooth `gpu_BaryCoord` varying. It does not emit the unsupported GLES `noperspective` varying or the associated `gpu_pos[3]` varying. Desktop GL retains the previous noperspective path. The BSL barycentric resource maps to `gpu_BaryCoord`; the existing passthrough geometry workaround still assumes triangle input, and that limitation remains explicit.
+- Audited every `GPU_shader_*` function in `gpu_shader.cc` that accepts a shader pointer. Null inputs are either handled directly or safely passed through guarded helpers; `GPU_shader_free(nullptr)` is safe via `delete nullptr`.
+- Failed shader binds clear recorded shader state and unbind the GPU shader. Resource binds, push constants, specialization constants, draw calls, and compute dispatches are skipped when no valid shader is active. Regular draw instance offsets still advance before the skip. The `ResourceBind::execute(RecordingState &)` declaration, definition, and sole call site agree.
+- Workflow review confirms the Android GLES configuration explicitly enables GLES/OpenGL and disables Vulkan, pins Android NDK r30, uses a conservative two-job build, and separately uploads the APK and native debug symbols.
+- No local C++ compilation was performed; CI remains the compile validation. No additional source changes were made during this audit.
+
+### Next actions
+
+1. Monitor Build #34 through dependency setup, compilation, APK assembly, symbol preservation, and artifact upload.
+2. If Build #34 succeeds, inspect the APK and debug-symbol artifact and verify the native Build ID matches before any device test.
+3. If Build #34 fails, inspect the failing step and concise relevant log excerpt before changing source.
+4. Build #35 is queued with the same source. Do not trigger another build or treat #35 as a distinct source revision.
+5. Keep the Vulkan/Turnip branch untouched.
