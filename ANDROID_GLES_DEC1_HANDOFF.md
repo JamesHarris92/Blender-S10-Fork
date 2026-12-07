@@ -1051,3 +1051,60 @@ User requested a full audit of the failing glTexStorage1D call and all connected
 - Do not implement a global 1D-to-2D conversion until shader sampling semantics, texture array layer indexing, UV/texel coordinate mapping, update/copy/read paths, and OCIO-generated shader text are all traced.
 - Next audit passes: enumerate all 1D/1D-array creation call sites; inspect all GL texture API operations and GLES capability checks; trace Workbench and tiled-image shaders/resources; inspect OCIO creator selection and default config; check sampler wrap/filter/border state, image binding, copy/view, proxy checks, mipmaps, and readback; then inspect adjacent GLES-only texture paths and shader types for additional desktop-only calls.
 - The earlier generated-geometry-shader Adreno crash remains a separate known #32 blocker and must stay in the handoff.
+
+
+### Further confirmed unconditional viewport texture creators and shader consumers
+
+The audit has now identified three independent texture creations in the normal viewport initialization/sync path. These are not hypothetical user-script or optional material cases:
+
+1. Overlay weight ramp:
+   - source/blender/draw/engines/overlay/overlay_instance.cc: Instance::init() calls ensure_weight_ramp_texture() unconditionally.
+   - ensure_weight_ramp_texture() creates resources.weight_ramp_tx using ensure_1d() (256 texels), then immediately uploads pixels with GPU_texture_update().
+   - This reaches glTexStorage1D() during overlay initialization and is the strongest source-level candidate for the 16:51 / 17:06 missing-provider abort. The exact caller is not proven by a native stack, so instrument/log the texture name if a diagnostic build is needed.
+   - The upload path is another required part of the fix: current 1D update maps to glTexSubImage1D(), also unavailable on GLES.
+   - Shader consumers in this branch declare sampler1D in source/blender/draw/engines/overlay/shaders/infos/overlay_edit_mode_infos.hh (five declarations) and source/blender/draw/engines/overlay/shaders/infos/overlay_paint_infos.hh. Matching GLSL uses texture(weight_tx, scalar) / texture(colorramp, scalar) in overlay_edit_mesh_analysis_vert.glsl, overlay_edit_particle_strand_vert.glsl, overlay_edit_particle_point_vert.glsl, overlay_edit_lattice_wire_vert.glsl, and overlay_paint_weight_frag.glsl. Convert resource declarations and sampling coordinates together if using a 2D height-one representation.
+   - Other overlay call sites bind the same ramp for particle, lattice, curve/mesh weight overlays; inspect all bind sites before changing its resource type.
+
+2. Workbench volume dummy ramp:
+   - source/blender/draw/engines/workbench/workbench_engine.cc calls volume_ps_.sync(resources_) from begin_sync() unconditionally.
+   - source/blender/draw/engines/workbench/workbench_volume.cc: VolumePass::sync() unconditionally creates dummy_coba_tx_ with ensure_1d(), even if the scene contains no volume.
+   - source/blender/draw/engines/workbench/shaders/workbench_volume.bsl.hh declares sampler1D flame_color_tx and sampler1D transfer_tx. The dummy ramp is bound as the fallback for these resources.
+   - This is a second plain-1D allocation that will hit glTexStorage1D after the first one is fixed. It also needs 2D height-one resource declarations, upload/binding compatibility, and sampling-coordinate changes.
+
+3. Workbench tiled-image dummy mapping:
+   - source/blender/draw/engines/workbench/workbench_resources.cc: SceneResources::init() unconditionally calls dummy_tile_data_tx.ensure_1d_array().
+   - source/blender/draw/engines/workbench/workbench_engine.cc calls resources_.init() during engine init.
+   - source/blender/draw/engines/workbench/workbench_mesh_passes.cc binds dummy_tile_data_tx at WB_TILE_DATA_SLOT for every mesh pass.
+   - source/blender/draw/engines/workbench/shaders/workbench_image.bsl.hh declares sampler1DArray imageTileData and tile_lookup() uses texelFetch() with the 1D-array coordinate convention.
+   - This is not the glTexStorage1D entrypoint: GPU_TEXTURE_1D_ARRAY has dimensions_count()==2 and reaches glTexStorage2D() with target GL_TEXTURE_1D_ARRAY. The target itself is not supported by GLES 3.2, so it remains a separate mandatory startup fix.
+   - A 2D-array emulation must preserve the old 1D-array indexing: old coordinates are (x, layer); equivalent 2D-array texel coordinates need (x, 0, layer). Audit texelFetch, textureSize, mip level, layer count, upload, and any image/tile fallback paths.
+
+### Other 1D and 1D-array consumers discovered in upstream Blender source search
+
+These paths exist in Blender and should be compared against this branch before claiming the entire feature surface is covered:
+- source/blender/gpu/intern/gpu_material.cc creates a 1D-array material color-ramp texture; shader nodes use sampler1DArray in gpu_shader_common_color_ramp.bsl.hh and gpu_shader_common_curves.bsl.hh.
+- source/blender/blenkernel/intern/image_gpu.cc creates a 1D-array UDIM tile-mapping texture; consumers include gpu_shader_tiled_image_lookup.bsl.hh, gpu_shader_material_tex_image.bsl.hh, workbench_image.bsl.hh, and the image engine tiled shader.
+- source/blender/draw/intern/draw_fluid.cc creates a 1D transfer-function texture for fluid rendering.
+- source/blender/compositor/cached_resources/intern/ocio_color_space_conversion_shader.cc can create plain 1D OCIO LUTs; allow_texture_1D_ defaults true.
+- source/blender/imbuf/opencolorio/intern/libocio/libocio_gpu_shader_binder.cc can create plain 1D LUTs when generated OCIO shader source contains sampler1D. The current source comment says Blender's default config does not use 1D LUTs, but custom configs can.
+- source/blender/imbuf/opencolorio/intern/gpu_shader_binder.cc creates an OCIOCurveMap 1D texture only when curve mapping is active. source/blender/imbuf/intern/colormanagement.cc gates that path on COLORMANAGE_VIEW_USE_CURVES; default state must be checked, not assumed.
+- source/blender/python/gpu/gpu_py_texture.cc exposes 1D and 1D-array creation to scripts; this is not normal startup but must be rejected cleanly or supported.
+- GPU_texture_create_error(1, true) in image_gpu.cc creates a 1D-array fallback for tiled-image mapping.
+- Workbench volume also uses 1D sampler resources for optional volume rendering; the dummy 1D texture is nevertheless created unconditionally.
+- The compositor hue-correct shader and generic compositor texture helpers use 1D / 1D-array sampler types; audit their GLES activation and fallback behavior.
+
+### Sampler and GLES capability checks
+
+- source/blender/gpu/opengl/gl_backend.cc gates desktop DSA on GL_ARB_direct_state_access, so GLES should leave direct_state_access_support false. Keep all DSA-only texture calls behind that capability.
+- The Galaxy S10+ bugreport's Adreno extension string includes GL_EXT_texture_border_clamp, GL_EXT_texture_buffer, GL_EXT_texture_cube_map_array, GL_EXT_texture_storage, and GL_OES_texture_view. These extensions do not add 1D texture targets to OpenGL ES; the Khronos ES 3.2 spec still omits TEXTURE_1D, TEXTURE_1D_ARRAY, and PROXY_TEXTURE targets.
+- GLTexture::proxy_check() still needs an explicit GLES branch: use manually queried size limits and skip proxy-target creation/query entirely.
+- GLContext::texture_filter_anisotropic_support is extension-gated. Keep sampler border-clamp state extension-gated or use a safe clamp-to-edge fallback if absent.
+- Continue checking texture view, buffer textures, cube-map arrays, multisample textures, sampler objects, swizzle, filtering, copy, mipmap, framebuffer attachment, and readback paths against the actual Adreno extension set. Do not mistake presence of GL_EXT_texture_storage for support for glTexStorage1D.
+
+### Immediate design implications (not yet implemented)
+
+- A targeted compatibility layer must cover both plain 1D and 1D-array textures. A plain 1D texture can be represented by a 2D texture of height one; a 1D array can be represented by a 2D array with height one. But the shader types and coordinates must be adapted consistently.
+- For a 1D sampler, texture coordinates change from scalar t to vec2(t, 0.5); texelFetch changes from int x to ivec2(x, 0).
+- For a 1D-array sampler, coordinates change from vec2(t, layer) to vec3(t, 0.5, layer); texelFetch coordinates change from ivec2(x, layer) to ivec3(x, 0, layer); textureSize and layer-count handling must be checked.
+- Do not only change the GL storage target. Update the GPU texture abstraction, creation/update/copy/mipmap/readback/proxy logic, shader resource declarations, generated GLSL types, and every active shader call site.
+- No code patch or build has been made for this audit.
