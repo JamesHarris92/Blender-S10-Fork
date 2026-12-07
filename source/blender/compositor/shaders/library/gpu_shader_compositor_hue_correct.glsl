@@ -18,7 +18,7 @@ float3 compute_hue_curve_map_coordinates(float3 parameters)
 [[node]]
 void node_composite_hue_correct(float4 color,
                                 float factor,
-                                sampler1DArray curve_map,
+                                sampler2DArray curve_map,
                                 const float layer,
                                 float3 minimums,
                                 float3 range_dividers,
@@ -36,9 +36,9 @@ void node_composite_hue_correct(float4 color,
    * 1, we multiply by 2 (0.5 * 2 = 1). */
   float3 parameters = (hsv.xxx - minimums) * range_dividers;
   float3 coordinates = compute_hue_curve_map_coordinates(parameters);
-  hsv.x += texture(curve_map, float2(coordinates.x, layer)).x - 0.5f;
-  hsv.y *= texture(curve_map, float2(coordinates.y, layer)).y * 2.0f;
-  hsv.z *= texture(curve_map, float2(coordinates.z, layer)).z * 2.0f;
+  hsv.x += texture(curve_map, float3(coordinates.x, 0.5f, layer)).x - 0.5f;
+  hsv.y *= texture(curve_map, float3(coordinates.y, 0.5f, layer)).y * 2.0f;
+  hsv.z *= texture(curve_map, float3(coordinates.z, 0.5f, layer)).z * 2.0f;
 
   /* Sanitize the new hue and saturation values. */
   hsv.x = fract(hsv.x);
