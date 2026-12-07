@@ -1136,3 +1136,33 @@ These paths exist in Blender and should be compared against this branch before c
 - GPU_texture_create_1d() creates GPU_TEXTURE_1D.
 - GLTexture::init_internal() sees dimensions_count()==1 and invokes glTexStorage1D().
 - This is the strongest source-level explanation for the early glTexStorage1D missing-provider log. Since there is no retained native stack for the signal-6 exit and Workbench VolumePass::sync() also creates a plain 1D dummy texture, keep the caller technically marked as highly likely rather than proven. A short debug log of texture name/type immediately before the storage call can conclusively identify which allocation is first.
+
+
+### Source-level audit checkpoint — complete enough for grouped patch design
+
+- The source-level audit of the 1D / 1D-array failure family and its adjacent OpenGL texture backend paths is complete. No source fix or test build has been made yet.
+- Confirmed immediate startup family:
+  - Overlay Instance::init() unconditionally creates the weight-ramp 1D texture and uploads it.
+  - Workbench VolumePass::sync() unconditionally creates a dummy 1D transfer/color ramp.
+  - Workbench SceneResources::init() unconditionally creates a dummy 1D-array tile-map texture.
+- The first missing-provider call is most likely one of the two plain 1D dummy/ramp creations; Overlay's weight-ramp creation is a strong candidate because it occurs during Overlay Instance::init(). The Workbench volume dummy is another unconditional plain 1D call. Since no native tombstone was retained for the signal-6 abort, add a temporary log of texture name/type immediately before storage if exact first-caller confirmation is still needed.
+- The default viewport shader consumers are mapped:
+  - Overlay weight paint/edit shaders use sampler1D and scalar texture coordinates.
+  - Workbench volume shaders use sampler1D for transfer and flame color ramps.
+  - Workbench image shader uses sampler1DArray and texelFetch with (x, layer) coordinates.
+- The wider optional feature surface is mapped:
+  - Material color ramps and curve maps; blackbody/wavelength spectra; UDIM image tile mapping; compositor curves/hue correction; OCIO GPU LUTs and optional curve mapping; fluid transfer functions; Python GPU texture API; generic texture pools and error-texture fallbacks.
+- Backend dependency sweep is complete for the GLTexture implementation:
+  - 1D allocation/update/proxy calls; 1D-array targets and storage/update; proxy checks; texture views; copies; mipmaps; framebuffer/readback/clear; sampler state; texture pools; shader resource type generation and binding; PBO uploads.
+  - Separate confirmed GLES gap: GLPixelBuffer::map() calls desktop glMapBuffer rather than ES MapBufferRange.
+  - GLES proxy targets are not in ES 3.2; skip proxy checks on GLES and rely on validated limits plus safe allocation error handling.
+  - Adreno extension list confirms the relevant 2D/3D storage, texture-view, copy-image, texture-buffer, border-clamp, and anisotropy extensions. None adds 1D texture targets or sampler1D types.
+- Recommended grouped patch scope for the first launch milestone:
+  1. Represent the three unconditional startup resources using GLES-supported 2D / 2D-array textures with height 1.
+  2. Update the matching Overlay, Workbench Volume, and Workbench Image shader resource types and coordinate conventions.
+  3. Add a GLES-safe proxy-check path.
+  4. Replace GLPixelBuffer::map() with an ES-compatible MapBufferRange path.
+  5. Add a clear GLES guard or fallback for optional unconverted 1D/1D-array requests so they cannot abort in epoxy; retain a list of optional feature call sites for subsequent compatibility work.
+  6. Preserve desktop GL behavior and the separate Vulkan branch.
+- Before triggering CI, review the complete grouped diff for coordinate/layer/mipmap/update/copy consistency. Then build once and use the matching debug symbols for device diagnosis.
+- The earlier #32 Adreno generated-geometry-shader compiler crash is independent and remains a separate known blocker; this texture patch must not be described as fixing it.
