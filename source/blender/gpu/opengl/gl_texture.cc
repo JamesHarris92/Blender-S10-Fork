@@ -59,7 +59,7 @@ GLTexture::~GLTexture()
 bool GLTexture::init_internal()
 {
   if (!epoxy_is_desktop_gl() && (type_ & GPU_TEXTURE_1D)) {
-    fprintf(stderr,
+    std::fprintf(stderr,
             "Blender GLES: rejecting unsupported 1D texture '%s' (type %d)\n",
             name_.c_str(),
             int(type_));
