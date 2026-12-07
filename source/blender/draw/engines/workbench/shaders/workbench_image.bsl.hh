@@ -11,14 +11,14 @@ namespace workbench::color {
 struct Texture {
   [[sampler(WB_TEXTURE_SLOT) /*, frequency(batch)*/]] sampler2D imageTexture;
   [[sampler(WB_TILE_ARRAY_SLOT) /*, frequency(batch)*/]] sampler2DArray imageTileArray;
-  [[sampler(WB_TILE_DATA_SLOT) /*, frequency(batch)*/]] sampler1DArray imageTileData;
+  [[sampler(WB_TILE_DATA_SLOT) /*, frequency(batch)*/]] sampler2DArray imageTileData;
   [[push_constant]] bool is_image_tile;
   [[push_constant]] bool image_premult;
   [[push_constant]] float image_transparency_cutoff;
 };
 
 /* TODO(fclem): deduplicate code. */
-bool tile_lookup(float3 &co, sampler1DArray map)
+bool tile_lookup(float3 &co, sampler2DArray map)
 {
   float2 tile_pos = floor(co.xy);
 
@@ -32,12 +32,12 @@ bool tile_lookup(float3 &co, sampler1DArray map)
   }
 
   /* Fetch tile information. */
-  float tile_layer = texelFetch(map, int2(int(tile), 0), 0).x;
+  float tile_layer = texelFetch(map, int3(int(tile), 0, 0), 0).x;
   if (tile_layer < 0.0f) {
     return false;
   }
 
-  float4 tile_info = texelFetch(map, int2(int(tile), 1), 0);
+  float4 tile_info = texelFetch(map, int3(int(tile), 0, 1), 0);
 
   co = float3(((co.xy - tile_pos) * tile_info.zw) + tile_info.xy, tile_layer);
   return true;
