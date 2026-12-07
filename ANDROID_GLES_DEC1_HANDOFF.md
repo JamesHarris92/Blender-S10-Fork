@@ -1431,3 +1431,10 @@ Reviewed the generated fallback in `source/blender/gpu/opengl/gl_shader.cc` and 
 2. Reconcile Build #34's exact source/run/artifacts/test result before selecting the next build number or claiming what its crash was.
 3. Review the complete seven-file patch as one change, then update this handoff with any corrections.
 4. Only after review, fast-forward the patch to `android-gles-dec1` for one CI build. Preserve the Vulkan/Turnip branch untouched.
+
+
+### Additional artifact reconciliation note
+
+- The Library's newest raw bugreport currently available in this session is `bugreport-beyond2qltesq-SP1A.210812.016-2026-12-06-12-06-25.zip`.
+- The active handoff explicitly identifies that archive as **Build #28** (commit `7a41ba638983e8c80654d454b84b7ea53360e645`, run `47644950040`), and its latest tombstone is a Qualcomm Adreno vertex-shader compiler crash. It is not Build #34 and must not be used as Build #34 evidence.
+- The raw Build #33 report referenced above (`2026-12-06-19-52-10.zip`) is not present in the current Library/conversation file listing; the Build #33 findings here are preserved from the prior handoff analysis.
