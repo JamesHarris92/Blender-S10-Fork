@@ -991,3 +991,63 @@ Build #30 must still complete CI, pass APK static checks, and be tested on the S
 - This is the new #32 failure lead, distinct from the old #29 Adreno compiler SIGSEGV. The current bugreport does not retain a fresh native tombstone/backtrace for the SIGABRT, so exact caller is not yet symbolized.
 - Source trace: `source/blender/gpu/opengl/gl_texture.cc`, `GLTexture::init_internal()`, lines 73–83, unconditionally calls `glTexStorage1D()` when texture dimensions count is 1. GLES 3.2 has no 1D texture storage API. The invocation and intended compatibility strategy must be traced before patching; do not blindly replace all 1D textures without checking texture target/sampler semantics.
 - Next: inspect how Blender represents/uses 1D textures on GLES and whether a specific startup resource triggers this path. Capture an abort stack if possible. Then implement a narrowly scoped GLES-compatible path (or reject unsupported 1D texture creation cleanly) while preserving desktop GL behavior. Keep all changes on `android-gles-dec1`.
+
+
+## 2026-12-06 — Build #32 expanded GLES texture audit (in progress; no patch/build yet)
+
+User requested a full audit of the failing glTexStorage1D call and all connected code/dependencies before making another build. Do not stop after replacing the one function. Trace call sites, all texture operations, shader types, capability checks, and consumers.
+
+### Reconciled #32 device evidence
+
+- Fresh bugreport: bugreport-beyond2qltesq-SP1A.210812.016-2026-12-06-17-06-20.zip.
+- The archive's dumpstate.txt (129,733,899 bytes) contains two later app launches:
+  - 16:51:31.607, PID 4007: Blender logs "No provider of glTexStorage1D found", followed by process exit due to signal 6 (Aborted) at 16:51:31.873.
+  - 17:06:40.139, PID 11709: same missing-provider message, then process death shortly afterward.
+- The missing-provider message is real and is immediately associated with the #32 launch failures. Earlier inspection searched only tombstones and missed it in dumpstate; do not repeat that mistake.
+- The archive's retained native tombstones are older attempts (including earlier #32 attempts around 12:06). Those earlier tombstones show the separate Adreno driver crash while compiling a generated geometry shader. Keep this as a distinct earlier #32 blocker; do not conflate it with the later signal-6 texture-storage abort.
+- Exact native caller for the later glTexStorage1D abort is not available from the retained tombstones. The log identifies the unresolved GL entry point, not the C++ caller.
+
+### Confirmed OpenGL ES texture API incompatibility
+
+- The device reports an experimental OpenGL ES 3.2 context.
+- Khronos ES 3.2 spec section 8.1 lists supported texture targets as 2D, 3D, 2D array, buffer, cube map, cube map array, and multisample variants; it has no TEXTURE_1D or TEXTURE_1D_ARRAY target. ES 3.2 spec also has no 1D texture image/storage commands. Source reference: https://registry.khronos.org/OpenGL/specs/es/3.2/es_spec_3.2.pdf
+- source/blender/gpu/opengl/gl_texture.cc:
+  - GLTexture::init_internal() line 76 calls glTexStorage1D() whenever dimensions_count()==1; there is no GLES fallback.
+  - 1D update paths also call glTexSubImage1D() / glCompressedTexSubImage1D().
+  - 1D proxy checks call glTexImage1D() / glCompressedTexImage1D().
+  - DSA 1D updates use glTextureSubImage1D() / glCompressedTextureSubImage1D(); verify capability gating remains desktop-only.
+  - GLTexture::proxy_check() uses proxy targets and glTexImage*/level queries. GLES has no proxy texture targets, so the entire proxy check needs an ES-safe path (manual limit validation and no proxy target calls), not just a 1D special case.
+  - read() already has a GLES-only 2D framebuffer readback fallback and rejects non-2D textures; preserve/assess this limitation.
+  - framebuffer_get() asserts against 1D textures.
+- source/blender/gpu/opengl/gl_texture.hh maps GPU_TEXTURE_1D to GL_TEXTURE_1D and GPU_TEXTURE_1D_ARRAY to GL_TEXTURE_1D_ARRAY; both are invalid GLES targets.
+- source/blender/gpu/intern/gpu_texture_private.hh retains 1D and 1D-array types, dimensions, and layer semantics. source/blender/gpu/intern/gpu_texture.cc creates them unconditionally; there is no backend capability rejection or emulation.
+- source/blender/gpu/opengl/gl_shader.cc emits GLSL sampler/image names for 1D and 1D-array types.
+- source/blender/gpu/opengl/gl_shader_interface.cc recognizes desktop GL 1D sampler and image enum types without an explicit GLES guard. These types are not valid GLES shader interfaces.
+- Need audit all additional parameter, filtering, copy, texture-view, binding, shader-resource, and format paths before deciding the design.
+
+### Connected default Workbench 1D-array path
+
+- source/blender/draw/engines/workbench/workbench_resources.cc unconditionally creates dummy_tile_data_tx with ensure_1d_array() during Workbench scene resource initialization.
+- source/blender/draw/engines/workbench/workbench_mesh_passes.cc binds it at WB_TILE_DATA_SLOT for every mesh pass.
+- source/blender/draw/engines/workbench/shaders/workbench_image.bsl.hh declares sampler1DArray imageTileData and uses it in tile_lookup().
+- This is a separate, connected GLES blocker: 1D-array textures and sampler1DArray are not GLES 3.2 features. The array's GLTexture::init_internal() path has dimension count 2, so it reaches glTexStorage2D() with invalid target GL_TEXTURE_1D_ARRAY rather than the specific glTexStorage1D() entry point. It may surface as a later GL error or shader failure even after the plain 1D call is addressed.
+- Workbench creates this dummy array unconditionally, even when no UDIM/tiled image is present. Any fix must preserve the tile-mapping semantics when tiled images are actually used, not merely remove the dummy binding.
+
+### Other confirmed 1D creation paths requiring caller/usage review
+
+- source/blender/compositor/cached_resources/intern/ocio_color_space_conversion_shader.cc:
+  - GPUShaderCreator::allow_texture_1D_ defaults to true.
+  - Its addTexture() creates GPU_texture_create_1d() and a Float1D shader sampler for OCIO 1D LUTs.
+  - Determine whether this creator is involved in the failing startup route and whether GLES should call setAllowTexture1D(false); do not assume this is the abort caller without a stack.
+- source/blender/imbuf/opencolorio/intern/libocio/libocio_gpu_shader_binder.cc:
+  - The 1D LUT path creates a 1D texture when the generated shader contains sampler1D.
+  - Its current comment says the Blender default OCIO config does not use 1D LUTs; a custom ACES config can. Verify current bundled config and startup route.
+- source/blender/python/gpu/gpu_py_texture.cc exposes explicit 1D and 1D-array texture creation to Python scripts; this is not a default-startup caller but should fail cleanly or be emulated on GLES.
+- GPU_texture_create_error(1, true) is used for tiled-image fallback paths and creates a 1D-array texture; trace all consumers.
+
+### Audit status / rules
+
+- No source patch or new build has been made for this audit.
+- Do not implement a global 1D-to-2D conversion until shader sampling semantics, texture array layer indexing, UV/texel coordinate mapping, update/copy/read paths, and OCIO-generated shader text are all traced.
+- Next audit passes: enumerate all 1D/1D-array creation call sites; inspect all GL texture API operations and GLES capability checks; trace Workbench and tiled-image shaders/resources; inspect OCIO creator selection and default config; check sampler wrap/filter/border state, image binding, copy/view, proxy checks, mipmaps, and readback; then inspect adjacent GLES-only texture paths and shader types for additional desktop-only calls.
+- The earlier generated-geometry-shader Adreno crash remains a separate known #32 blocker and must stay in the handoff.
