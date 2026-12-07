@@ -108,8 +108,9 @@ static gpu::Texture *create_transfer_function(int type, const ColorBand *coba)
       break;
   }
 
-  gpu::Texture *tex = GPU_texture_create_1d("transf_func",
+  gpu::Texture *tex = GPU_texture_create_2d("transf_func",
                                             TFUNC_WIDTH,
+                                            1,
                                             1,
                                             gpu::TextureFormat::SRGBA_8_8_8_8,
                                             GPU_TEXTURE_USAGE_SHADER_READ,
