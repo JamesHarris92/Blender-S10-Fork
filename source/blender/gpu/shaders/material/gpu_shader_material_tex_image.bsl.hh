@@ -207,7 +207,7 @@ void node_tex_image_empty(float3 /*co*/, float4 &color, float &alpha)
 
 [[node]]
 void node_tex_tile_linear(
-    float3 co, sampler2DArray ima, sampler1DArray map, float4 &color, float &alpha)
+    float3 co, sampler2DArray ima, sampler2DArray map, float4 &color, float &alpha)
 {
   if (tiled_image_lookup(co, ima, map)) {
     color = texture(ima, co);
@@ -221,7 +221,7 @@ void node_tex_tile_linear(
 
 [[node]]
 void node_tex_tile_cubic(
-    float3 co, sampler2DArray ima, sampler1DArray map, float4 &color, float &alpha)
+    float3 co, sampler2DArray ima, sampler2DArray map, float4 &color, float &alpha)
 {
   if (tiled_image_lookup(co, ima, map)) {
     float2 tex_size = float2(textureSize(ima, 0).xy);
