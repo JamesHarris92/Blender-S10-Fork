@@ -62,7 +62,7 @@ void curves_combined_rgb(float factor,
                          float4 color,
                          float4 black_level,
                          float4 white_level,
-                         sampler1DArray curve_map,
+                         sampler2DArray curve_map,
                          const float layer,
                          float4 range_minimums,
                          float4 range_dividers,
@@ -76,9 +76,9 @@ void curves_combined_rgb(float factor,
    * UI. The channels are first normalized into the [0, 1] range. */
   float3 parameters = (balanced.rgb - range_minimums.aaa) * range_dividers.aaa;
   float3 coordinates = compute_curve_map_coordinates(parameters);
-  result.r = texture(curve_map, float2(coordinates.x, layer)).a;
-  result.g = texture(curve_map, float2(coordinates.y, layer)).a;
-  result.b = texture(curve_map, float2(coordinates.z, layer)).a;
+  result.r = texture(curve_map, float3(coordinates.x, 0.5f, layer)).a;
+  result.g = texture(curve_map, float3(coordinates.y, 0.5f, layer)).a;
+  result.b = texture(curve_map, float3(coordinates.z, 0.5f, layer)).a;
 
   /* Then, extrapolate if needed. */
   result.rgb = extrapolate_if_needed(parameters, result.rgb, start_slopes.aaa, end_slopes.aaa);
@@ -87,9 +87,9 @@ void curves_combined_rgb(float factor,
    * [0, 1] range. */
   parameters = (result.rgb - range_minimums.rgb) * range_dividers.rgb;
   coordinates = compute_curve_map_coordinates(parameters);
-  result.r = texture(curve_map, float2(coordinates.r, layer)).r;
-  result.g = texture(curve_map, float2(coordinates.g, layer)).g;
-  result.b = texture(curve_map, float2(coordinates.b, layer)).b;
+  result.r = texture(curve_map, float3(coordinates.r, 0.5f, layer)).r;
+  result.g = texture(curve_map, float3(coordinates.g, 0.5f, layer)).g;
+  result.b = texture(curve_map, float3(coordinates.b, 0.5f, layer)).b;
 
   /* Then, extrapolate again if needed. */
   result.rgb = extrapolate_if_needed(parameters, result.rgb, start_slopes.rgb, end_slopes.rgb);
@@ -104,7 +104,7 @@ void curves_combined_rgb_compositor(float4 color,
                                     float factor,
                                     float4 black_level,
                                     float4 white_level,
-                                    sampler1DArray curve_map,
+                                    sampler2DArray curve_map,
                                     const float layer,
                                     float4 range_minimums,
                                     float4 range_dividers,
@@ -130,7 +130,7 @@ void curves_combined_only(float factor,
                           float4 color,
                           float4 black_level,
                           float4 white_level,
-                          sampler1DArray curve_map,
+                          sampler2DArray curve_map,
                           const float layer,
                           float range_minimum,
                           float range_divider,
@@ -144,9 +144,9 @@ void curves_combined_only(float factor,
    * UI. The channels are first normalized into the [0, 1] range. */
   float3 parameters = (balanced.rgb - float3(range_minimum)) * float3(range_divider);
   float3 coordinates = compute_curve_map_coordinates(parameters);
-  result.r = texture(curve_map, float2(coordinates.x, layer)).a;
-  result.g = texture(curve_map, float2(coordinates.y, layer)).a;
-  result.b = texture(curve_map, float2(coordinates.z, layer)).a;
+  result.r = texture(curve_map, float3(coordinates.x, 0.5f, layer)).a;
+  result.g = texture(curve_map, float3(coordinates.y, 0.5f, layer)).a;
+  result.b = texture(curve_map, float3(coordinates.z, 0.5f, layer)).a;
 
   /* Then, extrapolate if needed. */
   result.rgb = extrapolate_if_needed(
@@ -162,7 +162,7 @@ void curves_combined_only_compositor(float4 color,
                                      float factor,
                                      float4 black_level,
                                      float4 white_level,
-                                     sampler1DArray curve_map,
+                                     sampler2DArray curve_map,
                                      const float layer,
                                      float range_minimum,
                                      float range_divider,
@@ -219,7 +219,7 @@ void curves_film_like(float factor,
                       float4 color,
                       float4 black_level,
                       float4 white_level,
-                      sampler1DArray curve_map,
+                      sampler2DArray curve_map,
                       const float layer,
                       float range_minimum,
                       float range_divider,
@@ -240,8 +240,8 @@ void curves_film_like(float factor,
   float max_parameter = (maximum - range_minimum) * range_divider;
   float min_coordinates = compute_curve_map_coordinates(min_parameter);
   float max_coordinates = compute_curve_map_coordinates(max_parameter);
-  float new_min = texture(curve_map, float2(min_coordinates, layer)).a;
-  float new_max = texture(curve_map, float2(max_coordinates, layer)).a;
+  float new_min = texture(curve_map, float3(min_coordinates, 0.5f, layer)).a;
+  float new_max = texture(curve_map, float3(max_coordinates, 0.5f, layer)).a;
 
   /* Then, extrapolate if needed. */
   new_min = extrapolate_if_needed(min_parameter, new_min, start_slope, end_slope);
@@ -267,7 +267,7 @@ void curves_film_like_compositor(float4 color,
                                  float factor,
                                  float4 black_level,
                                  float4 white_level,
-                                 sampler1DArray curve_map,
+                                 sampler2DArray curve_map,
                                  const float layer,
                                  float range_minimum,
                                  float range_divider,
@@ -290,7 +290,7 @@ void curves_film_like_compositor(float4 color,
 
 [[node]]
 void curves_vector(float3 vector,
-                   sampler1DArray curve_map,
+                   sampler2DArray curve_map,
                    const float layer,
                    float3 range_minimums,
                    float3 range_dividers,
@@ -302,9 +302,9 @@ void curves_vector(float3 vector,
    * The components are first normalized into the [0, 1] range. */
   float3 parameters = (vector - range_minimums) * range_dividers;
   float3 coordinates = compute_curve_map_coordinates(parameters);
-  result.x = texture(curve_map, float2(coordinates.x, layer)).x;
-  result.y = texture(curve_map, float2(coordinates.y, layer)).y;
-  result.z = texture(curve_map, float2(coordinates.z, layer)).z;
+  result.x = texture(curve_map, float3(coordinates.x, 0.5f, layer)).x;
+  result.y = texture(curve_map, float3(coordinates.y, 0.5f, layer)).y;
+  result.z = texture(curve_map, float3(coordinates.z, 0.5f, layer)).z;
 
   /* Then, extrapolate if needed. */
   result = extrapolate_if_needed(parameters, result, start_slopes, end_slopes);
@@ -313,7 +313,7 @@ void curves_vector(float3 vector,
 [[node]]
 void curves_vector_mixed(float factor,
                          float3 vector,
-                         sampler1DArray curve_map,
+                         sampler2DArray curve_map,
                          const float layer,
                          float3 range_minimums,
                          float3 range_dividers,
@@ -328,7 +328,7 @@ void curves_vector_mixed(float factor,
 
 [[node]]
 void curves_float(float value,
-                  sampler1DArray curve_map,
+                  sampler2DArray curve_map,
                   const float layer,
                   float range_minimum,
                   float range_divider,
@@ -339,7 +339,7 @@ void curves_float(float value,
   /* Evaluate the normalized value on the first curve map. */
   float parameter = (value - range_minimum) * range_divider;
   float coordinates = compute_curve_map_coordinates(parameter);
-  result = texture(curve_map, float2(coordinates, layer)).x;
+  result = texture(curve_map, float3(coordinates, 0.5f, layer)).x;
 
   /* Then, extrapolate if needed. */
   result = extrapolate_if_needed(parameter, result, start_slope, end_slope);
@@ -348,7 +348,7 @@ void curves_float(float value,
 [[node]]
 void curves_float_mixed(float factor,
                         float value,
-                        sampler1DArray curve_map,
+                        sampler2DArray curve_map,
                         const float layer,
                         float range_minimum,
                         float range_divider,
