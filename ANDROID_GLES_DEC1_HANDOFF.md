@@ -1108,3 +1108,31 @@ These paths exist in Blender and should be compared against this branch before c
 - For a 1D-array sampler, coordinates change from vec2(t, layer) to vec3(t, 0.5, layer); texelFetch coordinates change from ivec2(x, layer) to ivec3(x, 0, layer); textureSize and layer-count handling must be checked.
 - Do not only change the GL storage target. Update the GPU texture abstraction, creation/update/copy/mipmap/readback/proxy logic, shader resource declarations, generated GLSL types, and every active shader call site.
 - No code patch or build has been made for this audit.
+
+
+### Final texture-backend dependency sweep (additional findings)
+
+- Full GL call inventory of source/blender/gpu/opengl/gl_texture.cc confirms the 1D-only desktop calls are not limited to allocation:
+  - glTexStorage1D (allocation).
+  - glTexSubImage1D / glCompressedTexSubImage1D (updates).
+  - glTexImage1D / glCompressedTexImage1D (proxy check).
+  - glTextureSubImage1D / glCompressedTextureSubImage1D (DSA update branch; DSA is currently disabled on GLES).
+  - All 1D operations must be covered if emulating 1D as 2D.
+- The 1D-array target is a distinct problem: current code uses glTexStorage2D/glTexSubImage2D with target GL_TEXTURE_1D_ARRAY. The GLES entrypoints exist, but that target does not. A correct 2D-array emulation requires glTexStorage3D/glTexSubImage3D with height 1 and layer count as depth, plus offset/extent remapping.
+- GLTexture::copy_to() uses glCopyImageSubData with the texture's current target and type-specific offsets. The Adreno extension list includes GL_EXT_copy_image, so the function is available; however 1D/1D-array target and coordinate remapping still need to be addressed.
+- GLTexture::init_internal(gpu::Texture *src) already has a correct GLES-specific GL_OES_texture_view path; the device extension list includes GL_OES_texture_view. Preserve that path and adjust its target/layer mapping only if emulating 1D types.
+- GLContext::direct_state_access_support is set only from GL_ARB_direct_state_access. It remains false on GLES, so the desktop DSA texture calls are not the current missing-provider cause.
+- The device extension list includes GL_EXT_texture_border_clamp, GL_EXT_texture_buffer, GL_EXT_texture_cube_map_array, GL_EXT_texture_storage, GL_EXT_copy_image, GL_OES_texture_view, and anisotropic filtering. These cover several adjacent texture features. They do not add 1D or 1D-array texture targets; GL_EXT_texture_storage does not provide glTexStorage1D on this GLES context.
+- GLTexture::proxy_check() calls GL_PROXY_TEXTURE_* targets for every texture type after its manual size checks. Khronos ES 3.2 has no proxy texture targets. Add an explicit GLES path that skips proxy target creation/query and relies on validated limits plus actual allocation failure handling. Do not assume Qualcomm's nonstandard behavior is portable.
+- Additional connected upload issue: GLPixelBuffer::map() in gl_texture.cc calls glMapBuffer(GL_PIXEL_UNPACK_BUFFER, GL_WRITE_ONLY). Khronos ES 3.2 exposes MapBufferRange, not MapBuffer. The current PBO upload path can therefore hit another missing-provider abort when used. Replace with glMapBufferRange using the appropriate write/invalidate flags or provide an ES-specific branch; glUnmapBuffer and glBufferData are available.
+- The current GLES readback fallback in GLTexture::read() intentionally supports only 2D textures through a temporary framebuffer and glReadPixels; non-2D texture readback asserts. Preserve this known limitation or implement per-layer handling if a 2D-array emulation is introduced.
+- Texture views, copy-image, texture buffers, sampler objects, border clamp, and anisotropic filtering were cross-checked against the Adreno extension list. No new missing provider was found in those paths; still verify actual use and format support in runtime logs.
+
+### Confirmed source-level call sequence for the first plain 1D allocation
+
+- Overlay Instance::init() calls ensure_weight_ramp_texture() unconditionally.
+- ensure_weight_ramp_texture() calls resources.weight_ramp_tx.ensure_1d() and then GPU_texture_update().
+- DRW Texture::ensure_1d() calls GPU_texture_create_1d().
+- GPU_texture_create_1d() creates GPU_TEXTURE_1D.
+- GLTexture::init_internal() sees dimensions_count()==1 and invokes glTexStorage1D().
+- This is the strongest source-level explanation for the early glTexStorage1D missing-provider log. Since there is no retained native stack for the signal-6 exit and Workbench VolumePass::sync() also creates a plain 1D dummy texture, keep the caller technically marked as highly likely rather than proven. A short debug log of texture name/type immediately before the storage call can conclusively identify which allocation is first.
