@@ -95,8 +95,9 @@ bool GPUCurveMappping::initialize_common(const bool use_curve_mapping)
     return true;
   }
 
-  texture = GPU_texture_create_1d("OCIOCurveMap",
+  texture = GPU_texture_create_2d("OCIOCurveMap",
                                   lut_size,
+                                  1,
                                   1,
                                   gpu::TextureFormat::SFLOAT_16_16_16_16,
                                   GPU_TEXTURE_USAGE_SHADER_READ,
@@ -261,7 +262,7 @@ static void gpu_curve_mapping_update(internal::GPUCurveMappping &gpu_curve_mappi
 
   /* Update texture. */
   const int offset[3] = {0, 0, 0};
-  const int extent[3] = {gpu_curve_mapping.lut_size, 0, 0};
+  const int extent[3] = {gpu_curve_mapping.lut_size, 1, 1};
   GPU_texture_update_sub(gpu_curve_mapping.texture,
                          GPU_DATA_FLOAT,
                          gpu_curve_mapping.lut,
@@ -531,7 +532,7 @@ bool GPUShaderBinder::create_gpu_shader(
                      "OCIO_GPUCurveMappingParameters",
                      "curve_mapping");
     info.sampler(
-        internal::TextureSlot::CURVE_MAPPING, ImageType::Float1D, "curve_mapping_texture");
+        internal::TextureSlot::CURVE_MAPPING, ImageType::Float2D, "curve_mapping_texture");
   }
 
   /* Set LUT textures. */
