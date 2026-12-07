@@ -461,6 +461,9 @@ const char *GPU_shader_get_name(gpu::Shader *shader)
 
 void GPU_shader_set_parent(gpu::Shader *shader, gpu::Shader *parent)
 {
+  if (shader == nullptr) {
+    return;
+  }
   BLI_assert(shader != nullptr);
   BLI_assert(shader != parent);
   if (shader != parent) {
