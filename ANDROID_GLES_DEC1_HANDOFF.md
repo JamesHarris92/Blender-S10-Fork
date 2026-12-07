@@ -1382,3 +1382,52 @@ Reviewed the generated fallback in `source/blender/gpu/opengl/gl_shader.cc` and 
 3. Add complete failed-shader handling across Draw Pass command recording/execution and GPU shader query/bind APIs; inspect every affected overload before editing.
 4. Review all changed files and dependencies together. Run CI only after all three issue families are addressed and the complete source review is recorded.
 5. Preserve desktop GL behavior and keep the Vulkan/Turnip branch untouched.
+
+
+## 2026-12-06 — Build #34 recovery and crash-fix audit (in progress)
+
+### Build identity reconciliation
+
+- User explicitly corrected that **Build #34 is the latest/last build**. Do not describe Build #33 as the latest build.
+- Exact Build #34 source commit, workflow run ID, APK artifact ID, debug-symbol artifact ID, and device-test result have not yet been recovered. Keep these fields unresolved rather than guessing.
+- The active `android-gles-dec1` branch is three commits ahead of Build #33 source commit `d1b0189408fc9934c21a638d8041304cb0d39724`; comparing those commits shows that all three later commits changed only this handoff file. No source-code change after Build #33 is present on the active branch. This does not prove which source commit was used for Build #34.
+- Build #33 remains a useful known reference only: source `d1b0189408fc9934c21a638d8041304cb0d39724`, workflow run `47731124466`, APK artifact `16025229812`, debug-symbol artifact `16025464102`. Its device tombstone was the Workbench null-shader crash documented above, not a confirmed texture-storage failure.
+
+### Temporary source-fix branch
+
+- Created `android-gles-build34-fix-audit` from `android-gles-dec1`.
+- The workflow is restricted to pushes on `android-gles-dec1`; updates on this temporary branch have not triggered CI. No workflow-dispatch build was started.
+- Workbench shader compile fixes:
+  - `workbench_common.bsl.hh`: changed mixed integer/float expression `1 - f / 2` to `1.0f - f / 2.0f`.
+  - `workbench_composite.bsl.hh`: changed `views.get(0)` to `views.get(0u)`, matching the unsigned index parameter.
+- GLES barycentric fallback:
+  - The BSL `BARY_COORD` resource maps to `gpu_BaryCoord`.
+  - Current shader-source search finds no consumer of `gpu_BaryCoordNoPersp`; it appears only in generated backend declarations.
+  - GLES now generates only the smooth `gpu_BaryCoord` varying. It omits the unsupported GLSL ES 3.20 `noperspective` varying and its associated `gpu_pos[3]` varying. Desktop GL generation remains unchanged.
+  - Production EEVEE barycentric consumers are surface shaders. Mesh surfaces use triangles; curves, point-cloud surfaces, and GSplat surfaces use triangle strips. GLES sets `GCaps.multi_viewport_support` false, so conditional EEVEE viewport-index builtins are not enabled. No production BSL layer builtin use was found. The current injected triangle geometry layout is therefore compatible with the identified production triggers.
+- Failed-shader safety:
+  - GPU shader binding, resource-query getters, uniform setters, debug-name lookup, cache warming, and default-specialization-state lookup now tolerate null shader pointers.
+  - Draw command execution now clears invalid shader state and skips resource binds, push constants, specialization updates, regular/multi/indirect draws, and compute dispatches when no valid shader is bound. This prevents a failed pass from drawing with stale shader state.
+  - `ResourceBind::execute` now receives `RecordingState`; the only pass submission call was updated accordingly.
+- Files changed on the temporary branch:
+  - `source/blender/draw/engines/workbench/shaders/workbench_common.bsl.hh`
+  - `source/blender/draw/engines/workbench/shaders/workbench_composite.bsl.hh`
+  - `source/blender/gpu/opengl/gl_shader.cc`
+  - `source/blender/gpu/intern/gpu_shader.cc`
+  - `source/blender/draw/intern/draw_command.hh`
+  - `source/blender/draw/intern/draw_command.cc`
+  - `source/blender/draw/intern/draw_pass.hh`
+- Latest source-fix commit before this handoff update: `7dad96a5782fb2344b0ee985cd21567ce1a54a11`.
+- No CI build, APK, or device test has been produced from this temporary branch.
+
+### Texture-path caution
+
+- The current GLES `GLTexture::init_internal()` rejects `GPU_TEXTURE_1D` and 1D-array types before its dimension-one `glTexStorage1D` branch. Buffer textures use the separate `init_internal(VertBuf *)` overload.
+- Build #33's bugreport contained no `glTexStorage1D` failure string. Do not change this texture path based only on the older Build #32 failure; first recover Build #34's actual log/tombstone and establish the exact texture type and initialization route.
+
+### Next work
+
+1. Finish static review of all null-shader API/command paths and the generated GLES shader interface.
+2. Reconcile Build #34's exact source/run/artifacts/test result before selecting the next build number or claiming what its crash was.
+3. Review the complete seven-file patch as one change, then update this handoff with any corrections.
+4. Only after review, fast-forward the patch to `android-gles-dec1` for one CI build. Preserve the Vulkan/Turnip branch untouched.
