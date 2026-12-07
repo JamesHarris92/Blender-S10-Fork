@@ -451,7 +451,6 @@ gpu::Shader *GPU_shader_get_bound()
 const char *GPU_shader_get_name(gpu::Shader *shader)
 {
   return shader == nullptr ? "nullptr" : shader->name_get().c_str();
-  return shader->name_get().c_str();
 }
 
 /** \} */
@@ -476,7 +475,6 @@ void GPU_shader_warm_cache(gpu::Shader *shader, int limit)
   if (shader != nullptr) {
     shader->warm_cache(limit);
   }
-  shader->warm_cache(limit);
 }
 
 /** \} */
@@ -489,7 +487,6 @@ const shader::SpecializationConstants &GPU_shader_get_default_constant_state(gpu
 {
   static const shader::SpecializationConstants empty_constants;
   return sh == nullptr ? empty_constants : *sh->constants;
-  return *sh->constants;
 }
 
 void Shader::specialization_constants_init(const shader::ShaderCreateInfo &info)
