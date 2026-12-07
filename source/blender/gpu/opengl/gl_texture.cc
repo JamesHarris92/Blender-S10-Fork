@@ -7,6 +7,7 @@
  */
 
 #include <cstdint>
+#include <cstdio>
 #include <string>
 
 #include "BLI_assert.hh"
@@ -57,6 +58,14 @@ GLTexture::~GLTexture()
 
 bool GLTexture::init_internal()
 {
+  if (!epoxy_is_desktop_gl() && (type_ & GPU_TEXTURE_1D)) {
+    fprintf(stderr,
+            "Blender GLES: rejecting unsupported 1D texture '%s' (type %d)\\n",
+            name_.c_str(),
+            int(type_));
+    return false;
+  }
+
   target_ = to_gl_target(type_);
 
   /* We need to bind once to define the texture type. */
@@ -818,6 +827,12 @@ bool GLTexture::proxy_check(int mip)
     }
   }
 
+  /* OpenGL ES does not define proxy texture targets. Manual size checks above are the safe
+   * validation path for GLES; let the actual allocation report unsupported formats. */
+  if (!epoxy_is_desktop_gl()) {
+    return true;
+  }
+
   if (GPU_type_matches(GPU_DEVICE_ATI, GPU_OS_WIN, GPU_DRIVER_ANY) ||
       GPU_type_matches(GPU_DEVICE_ATI, GPU_OS_UNIX, GPU_DRIVER_OFFICIAL))
   {
@@ -942,7 +957,10 @@ void *GLPixelBuffer::map()
   }
 
   glBindBuffer(GL_PIXEL_UNPACK_BUFFER, gl_id_);
-  void *ptr = glMapBuffer(GL_PIXEL_UNPACK_BUFFER, GL_WRITE_ONLY);
+  void *ptr = glMapBufferRange(GL_PIXEL_UNPACK_BUFFER,
+                               0,
+                               GLsizeiptr(size_),
+                               GL_MAP_WRITE_BIT | GL_MAP_INVALIDATE_BUFFER_BIT);
   BLI_assert(ptr);
   return ptr;
 }
