@@ -1540,3 +1540,11 @@ Confirmed findings:
 - No Vulkan/Turnip code is touched.
 - This is a source patch under review only. No CI build or device test has been run yet.
 - Next: review the exact patch/diff, then fast-forward to `android-gles-dec1` for one CI build. If the APK builds, verify its native Build ID against debug symbols before asking for another phone test. If the next device run fails, audit the new failure before changing source.
+
+
+### Build #36 CI status
+- The reviewed fluid-overlay patch was fast-forwarded to `android-gles-dec1` at source commit `180cb6bda5bb8c9d6e6b72eda2588e1315d05935`.
+- Android GLES workflow run **#36**, run ID `48435584035`, is now `in_progress`: https://github.com/JamesHarris92/Blender-S10-Fork/actions/runs/48435584035
+- Job: `Build GLES APK (lite)`, job ID `148773400343`.
+- This run includes the three source files audited above plus the workflow label update. No further source edits have been made since the run started.
+- No APK or symbols are available yet. Once CI finishes, verify both artifacts and matching Build IDs before another device test.
