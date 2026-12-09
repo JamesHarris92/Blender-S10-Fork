@@ -1483,3 +1483,17 @@ Reviewed the generated fallback in `source/blender/gpu/opengl/gl_shader.cc` and 
 3. If Build #34 fails, inspect the failing step and concise relevant log excerpt before changing source.
 4. Build #35 is queued with the same source. Do not trigger another build or treat #35 as a distinct source revision.
 5. Keep the Vulkan/Turnip branch untouched.
+
+
+## 2026-12-09 — Build #35 verified and ready for device test
+
+- Current branch HEAD: `906cc773e8ec84f696a464256834ea293bcfbd9c`. Compared with Build #35 head `61c2bc24d2063326b2505cdf14150e609fad7801`, the two intervening commits modify only this handoff. No source changes have occurred since Build #35; no Build #36 or later GLES run exists.
+- Build #34 (run `47754857731`) failed at Gradle project configuration because Maven Central returned HTTP 429 while resolving `com.android.tools.build:gradle:9.2.0`. Native C++ compilation and symbol preservation completed; APK assembly did not. This was a dependency rate-limit failure, not a source compile failure.
+- Build #35 (run `47754912555`) completed successfully. Native compilation, APK assembly, package verification, debug-symbol preservation, and both artifact uploads succeeded.
+- Build #35 APK artifact ID `16038983455`; ZIP SHA-256 `5f624ad92bdae8b9a421a70db9e3fd31468fb5cbb87b0fff37ccc2e415a098dd`.
+- Build #35 symbols artifact ID `16038599390`; ZIP SHA-256 `5eba628d89805f5393b63d1a9250aedadb0ff0a4da3ffdbfb6756b6877a4bcc3`.
+- Extracted APK `blender-5.3.0-android-gles-test.apk`: 321,720,851 bytes; SHA-256 `3d212b9d18ca323e400cd5574114c52dfdeda6036f0ac4d3ecc62df20a38d8f6`.
+- APK `lib/arm64-v8a/libblender.so` Build ID and symbols `libblender.so.debug` Build ID both equal `f332f6c30418c513f790c7ba0d8b05e218b8fc7a`. Exact match verified; this is the APK to test.
+- Build #34 and #35 use the same reviewed seven-file source-fix set. The source fixes cover Workbench shader type errors, the GLES barycentric fallback's unsupported ES `noperspective` varying (desktop path unchanged), and null/failed-shader safety across GPU shader APIs and Draw Pass commands.
+- The two recoverable Dec 5 prior-thread summaries establish the initial scope and repo but are not complete transcripts; they contain no later APK test result. Use the handoff and GitHub run/artifact records as the authoritative chronology. User's target remains Galaxy S10+ / Snapdragon 855 / Adreno 640 / Android 12. Keep Vulkan/Turnip untouched.
+- Next: user tests Build #35 on the S10+. If it fails, obtain a fresh bugreport and audit the complete implicated failure family before another code change or build. Do not start Build #36 before that test result.
