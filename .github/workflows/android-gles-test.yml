@@ -1,6 +1,6 @@
 name: Android GLES first test APK
 
-# Build #35: validate Workbench shader and failed-shader GLES fixes.
+# Build #36: defer fluid overlay shader compilation and remove local GLSL arrays.
 
 on:
   push:
