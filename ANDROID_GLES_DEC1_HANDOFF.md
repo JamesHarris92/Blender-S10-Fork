@@ -1497,3 +1497,46 @@ Reviewed the generated fallback in `source/blender/gpu/opengl/gl_shader.cc` and 
 - Build #34 and #35 use the same reviewed seven-file source-fix set. The source fixes cover Workbench shader type errors, the GLES barycentric fallback's unsupported ES `noperspective` varying (desktop path unchanged), and null/failed-shader safety across GPU shader APIs and Draw Pass commands.
 - The two recoverable Dec 5 prior-thread summaries establish the initial scope and repo but are not complete transcripts; they contain no later APK test result. Use the handoff and GitHub run/artifact records as the authoritative chronology. User's target remains Galaxy S10+ / Snapdragon 855 / Adreno 640 / Android 12. Keep Vulkan/Turnip untouched.
 - Next: user tests Build #35 on the S10+. If it fails, obtain a fresh bugreport and audit the complete implicated failure family before another code change or build. Do not start Build #36 before that test result.
+
+
+
+## 2026-12-09 — Build #35 device crash audit and fluid-overlay compatibility patch
+
+### Fresh device evidence
+- Inspected uploaded report `bugreport-beyond2qltesq-SP1A.210812.016-2026-12-09-15-49-17.zip`.
+- Newest tombstone: `FS/data/tombstones/tombstone_13`, timestamp `2026-12-09 15:49:06.941793198-0800`, process uptime 16s, `org.blender.blender`, SDLThread, SIGSEGV / SEGV_MAPERR at `0xf0`, null pointer dereference.
+- Dumpstate contains a second launch crash at `15:49:28.079254544-0800`, process uptime 5s, same SIGSEGV/fault address and identical stack. These are two distinct app launches, not one continuous crash.
+- Both tombstones carry Build ID `f332f6c30418c513f790c7ba0d8b05e218b8fc7a`, matching the verified Build #35 APK and debug symbols. This confirms the report is testing the expected APK.
+- Crash occurs inside Qualcomm `libllvm-glnext.so` during `QGLCCompileToIRShader`, called by Adreno GLES. It is a driver compiler crash, not Blender's own null-shader dereference.
+- Build #35 symbols resolve the Blender stack:
+  - `GLShader::create_shader_stage`, `gl_shader.cc:1364` at `glCompileShader`.
+  - `GLShader::vertex_shader_from_glsl`, `gl_shader.cc:1412`.
+  - `ShaderCompiler::compile`, `gpu_shader.cc:1014`.
+  - `StaticShader::get`, `GPU_shader.hh:522`.
+  - `overlay::Fluids::begin_sync`, `overlay_fluid.hh:58`.
+  - Caller: `overlay::Instance::begin_sync`, `overlay_instance.cc:491`.
+- This is not the earlier generated geometry-shader crash. The failing stage is a plain vertex shader; the create-info has no geometry source.
+
+### Complete affected source/dependency audit
+Inspected:
+- Overlay orchestration and lazy/eager shader setup: `overlay_instance.cc`, `overlay_instance.hh`, `overlay_private.hh`, `overlay_shader.cc`, `overlay_fluid.hh`, `overlay_base.hh`.
+- Fluid shader declarations and sources: `overlay_volume_infos.hh`, `overlay_volume_velocity_vert.glsl`, `overlay_volume_gridlines_vert.glsl`, `overlay_varying_color.glsl`, `overlay_common_lib.glsl`.
+- Shader dependencies and interfaces: `draw_object_infos_infos.hh`, `draw_model_lib.glsl`, `draw_view_infos.hh`, `draw_view_lib.glsl`, `draw_volume.bsl.hh`, selection shader library.
+- GPU shader generation/compilation: `GPU_shader.hh` (`StaticShader`), `gpu_shader.cc`, `gl_shader.cc`, GLES `gpu_shader_compat_glsl.glsl` and generated vertex preamble.
+- Pass safety/order: `draw_pass.hh`, `draw_command.cc`, and `ShapeInstanceBuf` implementation in `overlay_private.hh`.
+
+Confirmed findings:
+1. `Resources::init` excludes Android from eager overlay shader compilation, but `Fluids::begin_sync` still calls `.get()` for all six fluid shader variants unconditionally. `StaticShader::get()` compiles synchronously when no async handle exists. Thus every normal viewport startup compiles fluid shaders even if the scene has no fluid modifier.
+2. The first unconditional request is `overlay_volume_velocity_needle`. Its `USE_NEEDLE` vertex path contains function-local `constexpr` arrays for corner coordinates and edge indices, with dynamic indexing by `gl_VertexID`. GLES compatibility maps `constexpr` to GLSL `const`.
+3. The three grid-lines variants share `overlay_volume_gridlines_vert.glsl`, which contains the same function-local constant-array/dynamic-index pattern. They are queued immediately after the velocity variants, so fixing only the first shader would leave the same pattern in the next fluid shader family.
+4. The common shader dependencies use GLES 3.2-supported vertex ID, instance ID, sampler3D, `textureSize`, `texelFetch`, UBO and SSBO features. The selected default shader is non-selectable, making the selection helper a no-op. No geometry stage or geometry builtin is requested by these create infos.
+5. The same `Fluids::end_sync` unconditionally calls `extra_shape.get()` even when its cube instance buffer is empty. `ShapeInstanceBuf::end_sync` itself returns early for an empty buffer, so this shader request is also unnecessary on a scene with no fluid objects.
+6. The two crash records repeat the same first shader path and Build ID. No GLES shader compiler diagnostic or expanded source dump was preserved in this bugreport, so the exact internal Adreno compiler defect is not proven; the local constant-array pattern is the concrete source-level suspect and is being removed without changing vertex order or geometry.
+
+### Patch assembled on temporary branch `android-gles-build36-fluid-audit`
+- Defer each of the six fluid shader `shader_set(...get())` calls from `begin_sync` to the corresponding `object_sync` path. Only compile the velocity/gridline variant actually selected by an active fluid object.
+- Guard the parent `extra_shape.get()` call behind a non-empty fluid voxel-cube buffer.
+- Replace the local constant arrays and dynamic indexing in both affected vertex shaders with switch-based corner lookup. The original needle vertex-to-corner mapping and gridline edge order/coordinates are preserved.
+- No Vulkan/Turnip code is touched.
+- This is a source patch under review only. No CI build or device test has been run yet.
+- Next: review the exact patch/diff, then fast-forward to `android-gles-dec1` for one CI build. If the APK builds, verify its native Build ID against debug symbols before asking for another phone test. If the next device run fails, audit the new failure before changing source.

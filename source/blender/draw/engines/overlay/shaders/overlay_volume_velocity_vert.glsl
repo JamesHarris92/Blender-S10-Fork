@@ -93,6 +93,28 @@ float3 get_vector_mac(int3 cell_co)
   return vector;
 }
 
+#ifdef USE_NEEDLE
+float3 needle_corner_get(int vertex_index)
+{
+  switch (vertex_index) {
+    case 0:
+    case 5:
+    case 6:
+      return float3(0.0f, 0.2f, -0.5f);
+    case 1:
+    case 2:
+    case 8:
+      return float3(-0.2f * 0.866f, -0.2f * 0.5f, -0.5f);
+    case 3:
+    case 4:
+    case 10:
+      return float3(0.2f * 0.866f, -0.2f * 0.5f, -0.5f);
+    default:
+      return float3(0.0f, 0.0f, 0.5f);
+  }
+}
+#endif
+
 void main()
 {
   select_id_set(in_select_id);
@@ -181,16 +203,7 @@ void main()
   float3x3 rot_mat = rotation_from_vector(vector);
 
 #  ifdef USE_NEEDLE
-  /* NOTE(Metal): Declaring constant arrays in function scope to avoid increasing local shader
-   * memory pressure. */
-  constexpr float3 corners[4] = {float3(0.0f, 0.2f, -0.5f),
-                                 float3(-0.2f * 0.866f, -0.2f * 0.5f, -0.5f),
-                                 float3(0.2f * 0.866f, -0.2f * 0.5f, -0.5f),
-                                 float3(0.0f, 0.0f, 0.5f)};
-
-  constexpr int indices[12] = {0, 1, 1, 2, 2, 0, 0, 3, 1, 3, 2, 3};
-
-  float3 rotated_pos = rot_mat * corners[indices[gl_VertexID % 12]];
+  float3 rotated_pos = rot_mat * needle_corner_get(gl_VertexID % 12);
   pos += rotated_pos * vector_length * display_size * cell_size;
 #  else
   float3 rotated_pos = rot_mat * float3(0.0f, 0.0f, 1.0f);

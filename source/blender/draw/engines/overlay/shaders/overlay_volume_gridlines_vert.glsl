@@ -37,6 +37,22 @@ float4 flag_to_color(uint flag)
   return color;
 }
 
+float3 gridline_corner_get(int vertex_index)
+{
+  /* Equivalent to the former {0, 1, 1, 2, 2, 3, 3, 0} edge-index table. */
+  int corner_index = ((vertex_index + 1) / 2) % 4;
+  switch (corner_index) {
+    case 0:
+      return float3(-0.45f, 0.45f, 0.0f);
+    case 1:
+      return float3(0.45f, 0.45f, 0.0f);
+    case 2:
+      return float3(0.45f, -0.45f, 0.0f);
+    default:
+      return float3(-0.45f, -0.45f, 0.0f);
+  }
+}
+
 void main()
 {
   select_id_set(in_select_id);
@@ -91,20 +107,11 @@ void main()
     }
   }
 #endif
-  /* NOTE(Metal): Declaring constant arrays in function scope to avoid increasing local shader
-   * memory pressure. */
-  constexpr int indices[8] = {0, 1, 1, 2, 2, 3, 3, 0};
-
   /* Corners for cell outlines. 0.45 is arbitrary. Any value below 0.5f can be used to avoid
    * overlapping of the outlines. */
-  constexpr float3 corners[4] = {float3(-0.45f, 0.45f, 0.0f),
-                                 float3(0.45f, 0.45f, 0.0f),
-                                 float3(0.45f, -0.45f, 0.0f),
-                                 float3(-0.45f, -0.45f, 0.0f)};
-
   float3 pos = domain_origin_offset +
                cell_size * (float3(cell_co + adaptive_cell_offset) + cell_offset);
-  float3 rotated_pos = rot_mat * corners[indices[gl_VertexID % 8]];
+  float3 rotated_pos = rot_mat * gridline_corner_get(gl_VertexID % 8);
   pos += rotated_pos * cell_size;
 
   float3 world_pos = drw_point_object_to_world(pos);

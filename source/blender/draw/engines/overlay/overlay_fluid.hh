@@ -54,23 +54,13 @@ class Fluids : Overlay {
 
       /* TODO(fclem): Use either specialization constants or push constants to reduce the amount of
        * shader variants. */
+      /* Defer shader compilation until an actual fluid object needs the corresponding pass. */
       velocity_needle_ps_ = &fluid_ps_.sub("Velocity Needles");
-      velocity_needle_ps_->shader_set(res.shaders->fluid_velocity_needle.get());
-
       velocity_mac_ps_ = &fluid_ps_.sub("Velocity Mac");
-      velocity_mac_ps_->shader_set(res.shaders->fluid_velocity_mac.get());
-
       velocity_streamline_ps_ = &fluid_ps_.sub("Velocity Line");
-      velocity_streamline_ps_->shader_set(res.shaders->fluid_velocity_streamline.get());
-
       grid_lines_flags_ps_ = &fluid_ps_.sub("Velocity Mac");
-      grid_lines_flags_ps_->shader_set(res.shaders->fluid_grid_lines_flags.get());
-
       grid_lines_flat_ps_ = &fluid_ps_.sub("Velocity Needles");
-      grid_lines_flat_ps_->shader_set(res.shaders->fluid_grid_lines_flat.get());
-
       grid_lines_range_ps_ = &fluid_ps_.sub("Velocity Line");
-      grid_lines_range_ps_->shader_set(res.shaders->fluid_grid_lines_range.get());
     }
 
     cube_buf_.clear();
@@ -139,14 +129,17 @@ class Fluids : Overlay {
         default:
         case VECTOR_DRAW_STREAMLINE:
           sub_pass = velocity_streamline_ps_;
+          sub_pass->shader_set(res.shaders->fluid_velocity_streamline.get());
           lines_per_voxel = 1;
           break;
         case VECTOR_DRAW_NEEDLE:
           sub_pass = velocity_needle_ps_;
+          sub_pass->shader_set(res.shaders->fluid_velocity_needle.get());
           lines_per_voxel = 6;
           break;
         case VECTOR_DRAW_MAC:
           sub_pass = velocity_mac_ps_;
+          sub_pass->shader_set(res.shaders->fluid_velocity_mac.get());
           lines_per_voxel = 3;
           break;
       }
@@ -194,6 +187,7 @@ class Fluids : Overlay {
           DRW_fluid_ensure_flags(fmd);
 
           sub_pass = grid_lines_flags_ps_;
+          sub_pass->shader_set(res.shaders->fluid_grid_lines_flags.get());
           sub_pass->bind_texture("flag_tx", fds->tex_flags);
           break;
         case FLUID_GRIDLINE_COLOR_TYPE_RANGE:
@@ -202,6 +196,7 @@ class Fluids : Overlay {
             DRW_fluid_ensure_range_field(fmd);
 
             sub_pass = grid_lines_range_ps_;
+            sub_pass->shader_set(res.shaders->fluid_grid_lines_range.get());
             sub_pass->bind_texture("flag_tx", fds->tex_flags);
             sub_pass->bind_texture("field_tx", fds->tex_range_field);
             sub_pass->push_constant("lower_bound", fds->gridlines_lower_bound);
@@ -214,6 +209,7 @@ class Fluids : Overlay {
           ATTR_FALLTHROUGH;
         case FLUID_GRIDLINE_COLOR_TYPE_NONE:
           sub_pass = grid_lines_flat_ps_;
+          sub_pass->shader_set(res.shaders->fluid_grid_lines_flat.get());
           break;
       }
 
@@ -235,7 +231,10 @@ class Fluids : Overlay {
 
   void end_sync(Resources &res, const State & /*state*/) final
   {
-    fluid_ps_.shader_set(res.shaders->extra_shape.get());
+    /* The parent shape shader is only needed when a fluid domain added its voxel cube. */
+    if (!cube_buf_.data_buf.is_empty()) {
+      fluid_ps_.shader_set(res.shaders->extra_shape.get());
+    }
     fluid_ps_.bind_ubo(OVERLAY_GLOBALS_SLOT, &res.globals_buf);
     fluid_ps_.bind_ubo(DRW_CLIPPING_UBO_SLOT, &res.clip_planes_buf);
 
